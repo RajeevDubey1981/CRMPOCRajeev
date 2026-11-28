@@ -677,6 +677,14 @@ def list_installations(
             InstallationRequest.customer_name.ilike(like, escape="/") |
             InstallationRequest.contact_number.ilike(like, escape="/") |
             InstallationRequest.product_name.ilike(like, escape="/") |
+            InstallationRequest.serial_no.ilike(like, escape="/") |
+            InstallationRequest.serial_no_2.ilike(like, escape="/") |
+            InstallationRequest.engineer_entered_serial_no.ilike(like, escape="/") |
+            InstallationRequest.engineer_entered_serial_no_2.ilike(like, escape="/") |
+            InstallationRequest.address.ilike(like, escape="/") |
+            InstallationRequest.district.ilike(like, escape="/") |
+            InstallationRequest.state.ilike(like, escape="/") |
+            InstallationRequest.pincode.ilike(like, escape="/") |
             InstallationRequest.order_id.in_(matching_orders) |
             InstallationRequest.order_item_id.in_(matching_items)
         )

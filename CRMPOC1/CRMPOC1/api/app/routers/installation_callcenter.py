@@ -545,6 +545,8 @@ def approve_engineer_order_serials(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Can't approve -- one of the entered serials isn't on this order. Return it to the engineer instead.")
     if not (inst.engineer_entered_serial_no or inst.serial_no):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No serial has been entered yet")
+    from app.routers.field_photos import require_installation_photos
+    require_installation_photos(db, inst.id)
     old_status = inst.status
     inst.serial_verified_at = now_utc()
     inst.serial_verified_by = user.id
@@ -747,6 +749,10 @@ def finalize_engineer_serials(
     if seen_ids != set(rows.keys()):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Verify every submitted serial line")
 
+    if approved_rows:  # nothing has been committed yet, so refusing here leaves the lines untouched
+        from app.routers.field_photos import require_installation_photos
+        require_installation_photos(db, inst.id)
+
     if not approved_rows:
         inst.status = "Assigned"
         inst.admin_approval_remark = body.overall_remark
@@ -840,6 +846,9 @@ def verify_serial(
 
     decision = (body.decision or "").strip().lower()
     old_status = inst.status
+    if decision != "reject":
+        from app.routers.field_photos import require_installation_photos
+        require_installation_photos(db, inst.id)
 
     if decision == "reject":
         inst.status = "Rejected"

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import Modal from "../../components/Modal.jsx";
 import ScanInput from "../../components/scan/ScanInput.jsx";
+import FieldPhotos from "../../components/fieldphoto/FieldPhotos.jsx";
 import { installationsApi } from "../../api/installations.js";
 import {
   adminBulkReviewActionLabel,
@@ -401,6 +402,7 @@ export default function BulkInstallationWorkflowPanel({ rows, onSaved, showClose
               <th className="px-3 py-2">Request</th>
               <th className="px-3 py-2">Serial 1</th>
               <th className="px-3 py-2">Serial 2</th>
+              <th className="px-3 py-2">Photos</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2">Proof of installation</th>
               <th className="px-3 py-2">Admin approval</th>
@@ -475,6 +477,9 @@ export default function BulkInstallationWorkflowPanel({ rows, onSaved, showClose
                         </button>
                       </div>
                     ) : (row.serial_no_2 || row.engineer_entered_serial_no_2 || "-")}
+                  </td>
+                  <td className="px-2 py-2">
+                    <FieldPhotos kind="installations" id={row.id} serialNo={row.engineer_entered_serial_no || row.serial_no} canAdd={isEngineer && Number(row.assigned_engineer) === Number(user?.id)} />
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge value={row.status} />

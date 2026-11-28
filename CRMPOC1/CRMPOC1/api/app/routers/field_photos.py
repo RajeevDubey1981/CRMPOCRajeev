@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.field_photo import FieldPhoto
-from app.models.installation import InstallationEngineerSerial
+from app.models.installation import InstallationEngineerSerial, InstallationRequest
 from app.models.service import ServiceRequestUnit
 from app.models.user import User
 from app.routers.installations import _load_visible as load_visible_installation
@@ -27,6 +27,7 @@ from app.services.role_access import role_key
 router = APIRouter(prefix="/api/field-photos", tags=["field-photos"])
 
 MAX_PHOTOS_PER_SERIAL = 4
+REQUIRED_INSTALLATION_PHOTOS = 4  # photos of the machine an installation needs before its serials can be verified
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 IMAGE_EXT = {".jpg", ".jpeg", ".png"}
 IMAGE_MIME = {"image/jpeg", "image/jpg", "image/png"}
@@ -92,6 +93,7 @@ async def _store(
     unit_id: int | None,
     serial_row_id: int | None,
     serial_no: str | None,
+    installation_id: int | None = None,
     existing: int,
     photo: UploadFile,
     latitude: float,
@@ -108,6 +110,7 @@ async def _store(
         source=source,
         service_request_unit_id=unit_id,
         installation_engineer_serial_id=serial_row_id,
+        installation_request_id=installation_id,
         serial_no=serial_no,
         file_path=path,
         latitude=round(latitude, 7),
@@ -179,6 +182,55 @@ async def add_for_serial(
     existing = len(db.scalars(select(FieldPhoto.id).where(FieldPhoto.installation_engineer_serial_id == serial.id)).all())
     row = await _store(
         db, source="installation_serial", unit_id=None, serial_row_id=serial.id, serial_no=serial.serial_no, existing=existing,
+        photo=photo, latitude=latitude, longitude=longitude, accuracy=accuracy, captured_at=captured_at, user=user,
+    )
+    return _out(db, row)
+
+
+# ---------------------------------------------------------------- whole installation request (every installation type)
+
+def installation_photo_count(db: Session, inst_id: int) -> int:
+    """Photos on the request itself plus photos on any of its per-line serial rows."""
+    row_ids = select(InstallationEngineerSerial.id).where(InstallationEngineerSerial.installation_request_id == inst_id)
+    return len(db.scalars(select(FieldPhoto.id).where(
+        (FieldPhoto.installation_request_id == inst_id) | FieldPhoto.installation_engineer_serial_id.in_(row_ids)
+    )).all())
+
+
+def require_installation_photos(db: Session, inst_id: int) -> None:
+    have = installation_photo_count(db, inst_id)
+    if have < REQUIRED_INSTALLATION_PHOTOS:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"The engineer has added {have} of the {REQUIRED_INSTALLATION_PHOTOS} machine photos needed. Ask them to add the rest before the serial is approved.",
+        )
+
+
+@router.get("/installations/{installation_id}", response_model=list[FieldPhotoOut])
+def list_for_installation(installation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    load_visible_installation(db, user, installation_id)
+    rows = db.scalars(select(FieldPhoto).where(FieldPhoto.installation_request_id == installation_id).order_by(FieldPhoto.id)).all()
+    return [_out(db, r) for r in rows]
+
+
+@router.post("/installations/{installation_id}", response_model=FieldPhotoOut, status_code=status.HTTP_201_CREATED)
+async def add_for_installation(
+    installation_id: int,
+    photo: UploadFile = File(...),
+    latitude: float = Form(...),
+    longitude: float = Form(...),
+    accuracy: float | None = Form(None),
+    captured_at: str | None = Form(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    inst = load_visible_installation(db, user, installation_id)
+    if role_key(user.role) != "engineer" or inst.assigned_engineer != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the engineer this installation is assigned to can add a photo")
+    existing = len(db.scalars(select(FieldPhoto.id).where(FieldPhoto.installation_request_id == inst.id)).all())
+    row = await _store(
+        db, source="installation_request", unit_id=None, serial_row_id=None, installation_id=inst.id,
+        serial_no=inst.engineer_entered_serial_no or inst.serial_no, existing=existing,
         photo=photo, latitude=latitude, longitude=longitude, accuracy=accuracy, captured_at=captured_at, user=user,
     )
     return _out(db, row)

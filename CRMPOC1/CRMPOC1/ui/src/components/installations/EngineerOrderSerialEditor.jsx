@@ -5,6 +5,7 @@ import { installationsApi } from "../../api/installations.js";
 import { formatApiError } from "../../utils/apiError.js";
 import Modal from "../Modal.jsx";
 import ScanInput from "../scan/ScanInput.jsx";
+import FieldPhotos, { MAX_PHOTOS } from "../fieldphoto/FieldPhotos.jsx";
 
 export default function EngineerOrderSerialEditor({ installation, userId, onUpdated, onError, onBusy }) {
   const [serialNo, setSerialNo] = useState(installation.serial_no || "");
@@ -14,6 +15,7 @@ export default function EngineerOrderSerialEditor({ installation, userId, onUpda
   const [popupError, setPopupError] = useState("");
   const [savedAt, setSavedAt] = useState(0);
   const [orderRejected, setOrderRejected] = useState(false);
+  const [photoCount, setPhotoCount] = useState(null);
 
   useEffect(() => {
     setSelectedForReturn(false);
@@ -93,6 +95,11 @@ export default function EngineerOrderSerialEditor({ installation, userId, onUpda
           <ScanInput value={serialNo2} onValue={editSerialNo2} placeholder="Scan serial number 2" className={inputClass} />
         </div>
       </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+        <span className="text-xs text-slate-700">Machine photos (all {MAX_PHOTOS} are needed before the Service Team can approve the serials)</span>
+        <FieldPhotos kind="installations" id={installation.id} serialNo={serialNo} canAdd onCountChange={setPhotoCount} />
+        {photoCount != null && photoCount < MAX_PHOTOS && <span className="text-xs font-medium text-amber-700">{photoCount} of {MAX_PHOTOS} added</span>}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
       <button

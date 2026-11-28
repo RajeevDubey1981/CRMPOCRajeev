@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { installationsApi } from "../../api/installations.js";
+import FieldPhotos, { MAX_PHOTOS } from "../fieldphoto/FieldPhotos.jsx";
 import { formatApiError } from "../../utils/apiError.js";
 
 function normalize(value) {
@@ -81,6 +82,10 @@ export default function SerialReviewPanel({ installation, canReview, onUpdated, 
             <Row label="Serial 2" reference={installation.order_item_serial_no_2} entered={entered2} />
           </tbody>
         </table>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <span className="text-xs text-slate-700">Engineer's machine photos (need {MAX_PHOTOS} to approve)</span>
+        <FieldPhotos kind="installations" id={installation.id} serialNo={installation.engineer_entered_serial_no} canAdd={false} />
       </div>
       {reviewNote && (
         <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">

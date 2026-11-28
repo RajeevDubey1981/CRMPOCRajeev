@@ -14,9 +14,10 @@ class FieldPhoto(Base):
     __tablename__ = "field_photos"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    source: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # service_unit | installation_serial
+    source: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # service_unit | installation_serial | installation_request
     service_request_unit_id: Mapped[int | None] = mapped_column(ForeignKey("service_request_units.id"), nullable=True, index=True)
     installation_engineer_serial_id: Mapped[int | None] = mapped_column(ForeignKey("installation_engineer_serials.id"), nullable=True, index=True)
+    installation_request_id: Mapped[int | None] = mapped_column(ForeignKey("installation_requests.id"), nullable=True, index=True)
     serial_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)
     latitude: Mapped[Decimal] = mapped_column(Numeric(10, 7), nullable=False)
