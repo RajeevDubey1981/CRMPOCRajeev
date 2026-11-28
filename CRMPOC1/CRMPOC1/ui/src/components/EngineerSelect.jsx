@@ -14,7 +14,13 @@ const TAG_STYLE = {
   "Same state": "bg-slate-600 text-white",
   "Covers it": "bg-teal-600 text-white",
   "Covers all India": "bg-slate-500 text-white",
+  "Name match": "bg-sky-700 text-white",
 };
+
+function textOf(engineer) {
+  return [engineer.name, engineer.mobile, engineer.phone, engineer.contact_number, engineer.email, engineer.district, engineer.state, ...pinsOf(engineer)]
+    .filter(Boolean).join(" ").toLowerCase();
+}
 
 function pinsOf(engineer) {
   return [engineer.pincode, ...(engineer.extra_pincodes || [])].filter(Boolean);
@@ -85,13 +91,19 @@ export default function EngineerSelect({
   const [pin, setPin] = useState("");
   const [state, setState] = useState("");
   const [district, setDistrict] = useState("");
+  const [q, setQ] = useState(""); // typed name / mobile / area, matched as you type
 
   const list = engineers || [];
-  const searching = pin !== "" || state !== "" || district !== "";
+  const query = q.trim().toLowerCase();
+  const searching = pin !== "" || state !== "" || district !== "" || query !== "";
   const ranked = useMemo(() => {
     if (!searching) return [];
     return list
-      .map((engineer) => ({ engineer, hit: fit(engineer, pin, state, district) }))
+      .filter((engineer) => !query || textOf(engineer).includes(query))
+      .map((engineer) => {
+        const hit = fit(engineer, pin, state, district);
+        return { engineer, hit: hit && !hit.tag ? { ...hit, tag: "Name match" } : hit };
+      })
       .filter((row) => row.hit)
       .sort((a, b) => (
         a.hit.rank - b.hit.rank
@@ -99,7 +111,7 @@ export default function EngineerSelect({
         || Number(b.engineer.rating ?? 0) - Number(a.engineer.rating ?? 0)
         || String(a.engineer.name).localeCompare(String(b.engineer.name))
       ));
-  }, [list, searching, pin, state, district]);
+  }, [list, searching, pin, state, district, query]);
 
   const shown = useMemo(() => {
     if (!searching) return list;
@@ -109,12 +121,25 @@ export default function EngineerSelect({
   }, [list, searching, ranked, value]);
 
   const districts = districtsOf(state);
-  const clear = () => { setPin(""); setState(""); setDistrict(""); };
+  const clear = () => { setPin(""); setState(""); setDistrict(""); setQ(""); };
   const pick = (id) => onChange?.({ target: { value: String(id) } });
 
   return (
     <div className={className}>
       <div className="mb-2 space-y-2 rounded-md border border-sky-200 bg-sky-50 p-2">
+        <input
+          type="search"
+          value={q}
+          disabled={disabled}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); if (ranked[0]) pick(ranked[0].engineer.id); }
+            else if (e.key === "Escape") setQ("");
+          }}
+          placeholder="Type an engineer's name, mobile or area (Enter picks the first)"
+          aria-label="Search engineers by name, mobile or area"
+          className={smallClass}
+        />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <input
             inputMode="numeric"
