@@ -14,17 +14,14 @@ const NAVY = "#2a4a96";
 const NAVY_TEXT = "#2f50a0";
 
 const css = `
-@keyframes vuFloat { 0%,100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(18px,-26px,0) scale(1.08); } }
 @keyframes vuRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes vuStep { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes vuPop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 @keyframes vuDraw { to { stroke-dashoffset: 0; } }
 @keyframes vuRing { 0% { transform: scale(.6); opacity: .7; } 100% { transform: scale(2.1); opacity: 0; } }
-@keyframes vuShine { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
 @keyframes vuConfetti { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(160px) rotate(300deg); opacity: 0; } }
 @keyframes vuLogo { from { opacity: 0; transform: scale(.92) translateY(-6px); } to { opacity: 1; transform: none; } }
-.vu-bg { background: radial-gradient(1200px 600px at 10% -10%, #dbe6ff 0%, transparent 60%), radial-gradient(900px 500px at 100% 10%, #e8f6c9 0%, transparent 55%), linear-gradient(180deg, #f4f7ff 0%, #ffffff 60%); }
-.vu-blob { position: absolute; border-radius: 50%; filter: blur(40px); opacity: .55; animation: vuFloat 14s ease-in-out infinite; pointer-events: none; }
+.vu-bg { background: #ffffff; }
 .vu-rise { animation: vuRise .6s cubic-bezier(.2,.7,.2,1) both; }
 .vu-step { animation: vuStep .38s cubic-bezier(.2,.7,.2,1) both; }
 .vu-pop { animation: vuPop .45s cubic-bezier(.2,.8,.3,1.2) both; }
@@ -32,21 +29,21 @@ const css = `
 .vu-field { min-height: 48px; font-size: 16px; transition: box-shadow .2s, border-color .2s, transform .15s; }
 .vu-field:focus { outline: none; border-color: ${NAVY_TEXT}; box-shadow: 0 0 0 4px rgba(47,80,160,.16); }
 select.vu-field { appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' fill='none' stroke='%232f50a0' stroke-width='2' stroke-linecap='round'/></svg>"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; }
-.vu-btn { min-height: 50px; background: linear-gradient(110deg, ${NAVY}, #3d63b8, ${NAVY}); background-size: 200% 100%; animation: vuShine 5s linear infinite; transition: transform .15s, box-shadow .2s, opacity .2s; box-shadow: 0 8px 20px rgba(42,74,150,.28); }
-.vu-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 26px rgba(42,74,150,.36); }
+.vu-btn { min-height: 50px; background: ${NAVY}; transition: transform .15s, box-shadow .2s, opacity .2s, background .2s; box-shadow: 0 6px 16px rgba(42,74,150,.22); }
+.vu-btn:hover:not(:disabled) { transform: translateY(-1px); background: #223d80; box-shadow: 0 10px 22px rgba(42,74,150,.3); }
 .vu-btn:active:not(:disabled) { transform: scale(.97); }
-.vu-btn:disabled { opacity: .5; box-shadow: none; animation: none; }
+.vu-btn:disabled { opacity: .5; box-shadow: none; }
 .vu-ghost { min-height: 50px; transition: transform .15s, background .2s; }
 .vu-ghost:active { transform: scale(.97); }
 .vu-check path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: vuDraw .7s .25s ease forwards; }
 .vu-ringp { animation: vuRing 1.6s ease-out infinite; }
 .vu-conf { position: absolute; top: 0; width: 9px; height: 14px; border-radius: 2px; animation: vuConfetti 2.2s ease-in infinite; }
 .vu-bar { transition: width .5s cubic-bezier(.3,.7,.2,1); }
-@media (prefers-reduced-motion: reduce) { .vu-blob, .vu-rise, .vu-step, .vu-pop, .vu-logo, .vu-btn, .vu-check path, .vu-ringp, .vu-conf, .vu-bar { animation: none !important; transition: none !important; } .vu-check path { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .vu-rise, .vu-step, .vu-pop, .vu-logo, .vu-btn, .vu-check path, .vu-ringp, .vu-conf, .vu-bar { animation: none !important; transition: none !important; } .vu-check path { stroke-dashoffset: 0; } }
 `;
 
 const labelCls = "mb-1.5 block text-[13px] font-bold tracking-wide text-[#2f50a0]";
-const fieldCls = "vu-field w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-800 placeholder:text-slate-400";
+const fieldCls = "vu-field w-full rounded-xl border border-[#b9c5e3] bg-white px-4 text-[#1d2f66] placeholder:text-[#8a9bc6]";
 const STEPS = ["Verify", "Eligibility", "Finish"];
 
 function newKey() {
@@ -56,14 +53,14 @@ function newKey() {
 function Check({ size = 88 }) {
   return (
     <svg className="vu-check" width={size} height={size} viewBox="0 0 52 52" fill="none" aria-hidden="true">
-      <circle cx="26" cy="26" r="24" fill="#e8f6ec" stroke="#2fa84f" strokeWidth="2" />
-      <path d="M15 27l8 8 15-17" stroke="#1c8f3f" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="26" cy="26" r="24" fill="#ffffff" stroke="#2a4a96" strokeWidth="2" />
+      <path d="M15 27l8 8 15-17" stroke="#2a4a96" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 function Confetti() {
-  const colors = ["#2f50a0", "#9ccc10", "#f2a33a", "#2fa84f", "#5b7fd6"];
+  const colors = ["#2a4a96", "#1f3a7d", "#2f50a0", "#2a4a96", "#223d80"];
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden" aria-hidden="true">
       {Array.from({ length: 22 }).map((_, i) => (
@@ -187,20 +184,15 @@ export default function ArmyStoreApply() {
     setForm((f) => ({ ...f, name: "", mobile: "+91 ", pincode: "", business_name: "", email: "", id_number: "", privacy_ok: false }));
   }
 
-  if (info.loading) return <div className="grid min-h-screen place-items-center text-sm text-slate-500"><style>{css}</style>Loading…</div>;
-  if (info.error) return <div className="grid min-h-screen place-items-center px-6 text-center text-sm text-rose-700">{info.error}</div>;
+  if (info.loading) return <div className="grid min-h-screen place-items-center text-sm text-[#5a6fa5]"><style>{css}</style>Loading…</div>;
+  if (info.error) return <div className="grid min-h-screen place-items-center px-6 text-center text-sm font-semibold text-[#2a4a96]">{info.error}</div>;
   const o = info.options;
 
   return (
     <div className="vu-bg relative min-h-screen overflow-x-hidden" style={{ paddingBottom: "max(24px, env(safe-area-inset-bottom))" }}>
       <style>{css}</style>
-      <div className="vu-blob" style={{ width: 280, height: 280, left: -90, top: 120, background: "#9ccc10" }} />
-      <div className="vu-blob" style={{ width: 340, height: 340, right: -120, top: 40, background: "#5b7fd6", animationDelay: "-5s" }} />
-      <div className="vu-blob" style={{ width: 240, height: 240, left: "35%", bottom: 40, background: "#f2c76b", animationDelay: "-9s" }} />
 
-      {/* tricolour hairline and the programme bar */}
-      <div className="h-1" style={{ background: "linear-gradient(90deg,#ff9933 0 33.3%,#ffffff 33.3% 66.6%,#138808 66.6% 100%)" }} />
-      <header className="relative text-white" style={{ background: `linear-gradient(120deg, ${NAVY}, #3d63b8)` }}>
+      <header className="relative text-white" style={{ background: NAVY }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-blue-100 sm:text-xs">{o.campaign}</span>
           <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-white">Made in India</span>
@@ -208,18 +200,18 @@ export default function ArmyStoreApply() {
       </header>
 
       <main className="relative mx-auto max-w-3xl px-3 pb-28 pt-5 sm:px-4 sm:pt-8">
-        <div className="vu-rise relative overflow-hidden rounded-3xl border border-white bg-white/95 shadow-[0_20px_60px_-20px_rgba(42,74,150,.35)] backdrop-blur">
+        <div className="vu-rise relative overflow-hidden rounded-3xl border border-[#2a4a96]/20 bg-white shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)]">
           {done && <Confetti />}
           <div className="p-5 sm:p-8">
             {done ? (
               <div className="relative py-6 text-center">
                 <div className="relative mx-auto grid h-24 w-24 place-items-center">
-                  <span className="vu-ringp absolute inset-0 rounded-full bg-emerald-300/60" />
+                  <span className="vu-ringp absolute inset-0 rounded-full bg-[#2a4a96]/25" />
                   <span className="vu-pop relative"><Check /></span>
                 </div>
                 <h1 className="vu-rise mt-5 text-2xl font-extrabold text-[#2f50a0] sm:text-3xl">Application received</h1>
                 <div className="vu-rise mt-3 inline-block rounded-full bg-[#eef2fb] px-5 py-2 font-mono text-base font-bold tracking-wider text-[#2f50a0]" style={{ animationDelay: ".15s" }}>{done}</div>
-                <p className="vu-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-slate-600" style={{ animationDelay: ".25s" }}>
+                <p className="vu-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-[#3a4f8a]" style={{ animationDelay: ".25s" }}>
                   Your INDcool Army Store application has been received. Reference <b>{done}</b>. Our team will review it and contact you through your selected channel.
                 </p>
                 <img src={logo} alt="INDcool, Made in India Made for Indians" className="mx-auto mt-6 h-16 w-auto opacity-90 mix-blend-multiply" />
@@ -235,7 +227,7 @@ export default function ArmyStoreApply() {
                   </div>
                   <img src={logo} alt="INDcool, Made in India Made for Indians" className="vu-logo h-16 w-auto shrink-0 mix-blend-multiply sm:h-[76px]" />
                 </div>
-                <p className="mt-3 text-center text-[15px] leading-relaxed text-slate-600 sm:text-left">
+                <p className="mt-3 text-center text-[15px] leading-relaxed text-[#3a4f8a] sm:text-left">
                   Open to applicants across India. Open an INDcool Army Store, an INDcool franchise outlet exclusively for ex-servicemen, serving personnel of the Army, Navy, Air Force, police, BSF and other paramilitary forces, and their families. Applications are free. Shortlisted candidates receive the proposed territory, investment and commercial terms in writing.
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
@@ -244,13 +236,13 @@ export default function ArmyStoreApply() {
 
                 {/* progress */}
                 <div className="mt-6" aria-label={`Step ${step + 1} of 3`}>
-                  <div className="relative h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="vu-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${((step + 1) / 3) * 100}%`, background: "linear-gradient(90deg,#2a4a96,#9ccc10)" }} />
+                  <div className="relative h-2 overflow-hidden rounded-full bg-[#eef2fb]">
+                    <div className="vu-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${((step + 1) / 3) * 100}%`, background: NAVY }} />
                   </div>
                   <div className="mt-2 grid grid-cols-3 text-center text-xs font-semibold">
                     {STEPS.map((s, i) => (
-                      <button key={s} type="button" onClick={() => i < step && setStep(i)} className={`${i <= step ? "text-[#2f50a0]" : "text-slate-400"} py-1`}>
-                        <span className={`mx-auto mb-1 grid h-7 w-7 place-items-center rounded-full text-[12px] ${i < step ? "bg-emerald-500 text-white" : i === step ? "vu-pop bg-[#2f50a0] text-white" : "bg-slate-200 text-slate-500"}`}>{i < step ? "✓" : i + 1}</span>
+                      <button key={s} type="button" onClick={() => i < step && setStep(i)} className={`${i <= step ? "text-[#2a4a96]" : "text-[#8a9bc6]"} py-1`}>
+                        <span className={`mx-auto mb-1 grid h-7 w-7 place-items-center rounded-full text-[12px] ${i < step ? "bg-[#2a4a96] text-white" : i === step ? "vu-pop bg-[#2a4a96] text-white" : "bg-[#e8edf8] text-[#5a6fa5]"}`}>{i < step ? "✓" : i + 1}</span>
                         {s}
                       </button>
                     ))}
@@ -268,7 +260,7 @@ export default function ArmyStoreApply() {
                         <div className="flex flex-wrap items-center gap-2">
                           <input className={`${fieldCls} sm:max-w-xs`} required inputMode="tel" autoComplete="tel" value={form.mobile} onChange={(e) => changeMobile(e.target.value)} disabled={verified} />
                           {verified ? (
-                            <span className="vu-pop rounded-full bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700">✓ Mobile verified</span>
+                            <span className="vu-pop rounded-full bg-[#2a4a96] px-4 py-2 text-sm font-bold text-white">✓ Mobile verified</span>
                           ) : (
                             <button type="button" onClick={sendOtp} disabled={otp.busy || otp.wait > 0 || form.mobile.replace(/\D/g, "").length < 10} className="vu-ghost rounded-full border-2 border-[#2f50a0] px-5 text-sm font-bold text-[#2f50a0] disabled:opacity-50">
                               {otp.wait > 0 ? `Resend in ${otp.wait}s` : otp.sent ? "Resend OTP" : "Send OTP on WhatsApp"}
@@ -281,9 +273,9 @@ export default function ArmyStoreApply() {
                             <button type="button" onClick={checkOtp} disabled={otp.busy || otp.code.length !== 6} className="vu-btn rounded-full px-6 text-sm font-bold text-white">Verify</button>
                           </div>
                         )}
-                        {otp.msg && !verified && <p className="mt-2 text-sm text-slate-600">{otp.msg}</p>}
-                        {otp.testCode && !verified && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Test mode only: your code is {otp.testCode}. In real use it comes on WhatsApp.</p>}
-                        {otp.err && <p className="mt-2 text-sm text-rose-700">{otp.err}</p>}
+                        {otp.msg && !verified && <p className="mt-2 text-sm text-[#3a4f8a]">{otp.msg}</p>}
+                        {otp.testCode && !verified && <p className="mt-2 rounded-lg border border-[#2a4a96]/30 bg-[#eef2fb] px-3 py-2 text-sm text-[#2a4a96]">Test mode only: your code is {otp.testCode}. In real use it comes on WhatsApp.</p>}
+                        {otp.err && <p className="mt-2 text-sm font-semibold text-[#2a4a96]">{otp.err}</p>}
                       </div>
                     </>
                   )}
@@ -344,18 +336,18 @@ export default function ArmyStoreApply() {
                         </select>
                       </div>
                       <div><label className={labelCls}>ID number (optional)</label><input className={fieldCls} autoComplete="off" value={form.id_number} onChange={(e) => set("id_number", e.target.value)} placeholder="Seen only by the approver" /></div>
-                      <p className="rounded-xl bg-[#f3f6fd] px-4 py-3 text-[13px] leading-relaxed text-slate-600 sm:col-span-2">
+                      <p className="rounded-xl bg-[#f3f6fd] px-4 py-3 text-[13px] leading-relaxed text-[#3a4f8a] sm:col-span-2">
                         &#128274; Optional. It helps us confirm your service quickly. It is kept encrypted, never shown in links, and seen only by the approver. If you skip it, we will ask for proof after your application is shortlisted.
                       </p>
                       {[
                         ["want_callback", "I would like a callback about this application."],
                         ["want_whatsapp", "I agree to receive WhatsApp updates from INDcool about this Army Store application. I can opt out at any time."],
                       ].map(([k, text]) => (
-                        <label key={k} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-[15px] leading-snug transition hover:border-[#2f50a0]/50 sm:col-span-2">
+                        <label key={k} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#d5ddf0] px-4 py-3 text-[15px] leading-snug transition hover:border-[#2f50a0]/50 sm:col-span-2">
                           <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#2f50a0]" checked={form[k]} onChange={(e) => set(k, e.target.checked)} />{text}
                         </label>
                       ))}
-                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-[15px] leading-snug transition hover:border-[#2f50a0]/50 sm:col-span-2">
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#d5ddf0] px-4 py-3 text-[15px] leading-snug transition hover:border-[#2f50a0]/50 sm:col-span-2">
                         <input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0 accent-[#2f50a0]" checked={form.privacy_ok} onChange={(e) => set("privacy_ok", e.target.checked)} />
                         I have read the privacy notice and agree that INDcool may use these details to process my Army Store application. *
                       </label>
@@ -363,12 +355,12 @@ export default function ArmyStoreApply() {
                   )}
                 </div>
 
-                {error && <div className="vu-pop mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</div>}
+                {error && <div className="vu-pop mt-4 rounded-xl border-2 border-[#2a4a96] bg-[#eef2fb] px-4 py-3 text-sm font-semibold text-[#2a4a96]">{error}</div>}
 
                 {/* actions: a sticky bar on a phone, inline on a desktop */}
-                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/90 px-4 pt-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d5ddf0] bg-white/90 px-4 pt-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
                   <div className="mx-auto flex max-w-3xl items-center gap-3">
-                    {step > 0 && <button type="button" onClick={back} className="vu-ghost rounded-full border-2 border-slate-300 px-6 text-sm font-bold text-slate-600">Back</button>}
+                    {step > 0 && <button type="button" onClick={back} className="vu-ghost rounded-full border-2 border-[#b9c5e3] px-6 text-sm font-bold text-[#3a4f8a]">Back</button>}
                     {step < 2 ? (
                       <button type="button" onClick={next} className="vu-btn flex-1 rounded-full px-8 text-base font-bold text-white sm:flex-none">Continue</button>
                     ) : (
@@ -376,7 +368,7 @@ export default function ArmyStoreApply() {
                     )}
                   </div>
                 </div>
-                <p className="mt-6 text-center text-xs text-slate-500 sm:text-left">Questions? Call toll free 1800 11 9515 or write to info@indcool.in.</p>
+                <p className="mt-6 text-center text-xs text-[#5a6fa5] sm:text-left">Questions? Call toll free 1800 11 9515 or write to info@indcool.in.</p>
                 {o.whatsapp_url && <a href={o.whatsapp_url} target="_blank" rel="noreferrer" className="vu-ghost mt-3 grid place-items-center rounded-full border-2 border-[#2f50a0] px-6 text-sm font-bold text-[#2f50a0] sm:inline-grid">Ask on WhatsApp</a>}
               </form>
             )}
