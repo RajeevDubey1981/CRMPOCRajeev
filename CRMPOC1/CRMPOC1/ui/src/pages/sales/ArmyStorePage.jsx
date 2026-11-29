@@ -2,7 +2,15 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { salesApi } from "../../api/sales.js";
+import { INDIAN_STATES } from "../../constants/indianStates.js";
+import { districtsOf } from "../../constants/indianDistricts.js";
 import { Notice, SalesTabs, btn, errText, fieldClass, useAsync, useSales } from "./salesUi.jsx";
+
+// Who usually sends applicants. Each box below is a list to pick from and can also be typed in freely.
+const SOURCE_CHOICES = [
+  "District Sainik Board", "Zila Sainik Welfare Office", "Rajya Sainik Board", "Veterans Association", "Ex-Servicemen League",
+  "Army Unit / Regimental Centre", "Police Welfare Association", "Paramilitary Welfare Association", "Website", "WhatsApp", "Social media", "Word of mouth", "Event or camp",
+];
 
 // Sales > Army Store: the INDcool Veteran Udyam Programme at a glance, and the links (one per board or association).
 export default function ArmyStorePage() {
@@ -15,6 +23,10 @@ export default function ArmyStorePage() {
   const [form, setForm] = useState({ label: "", source: "District Sainik Board", state: "", district: "" });
   const [msg, setMsg] = useState("");
   const [copied, setCopied] = useState("");
+  // suggestions: the fixed list plus whatever was typed before, so a new board typed once is offered next time
+  const sourceOptions = [...new Set([...SOURCE_CHOICES, ...(links || []).map((l) => l.source).filter(Boolean)])];
+  const districtOptions = districtsOf(form.state);
+  const nameOptions = [...new Set([form.district && `${form.source}, ${form.district}`, form.state && !form.district && `${form.source}, ${form.state}`, `${form.source}, all India`, ...(links || []).map((l) => l.label)].filter(Boolean))];
 
   async function add(e) {
     e.preventDefault();
@@ -114,10 +126,14 @@ export default function ArmyStorePage() {
           <h2 className="mb-1 text-sm font-semibold text-slate-800">Application links</h2>
           <p className="mb-3 text-xs text-slate-500">One link per board or association. The link decides the source. Leave state and district empty for an all-India link.</p>
           <form onSubmit={add} className="mb-3 flex flex-wrap items-end gap-2">
-            <div><label className="mb-1 block text-xs text-slate-500">Name of the link *</label><input className={`${fieldClass} !w-64`} required value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="District Sainik Board, Lucknow" /></div>
-            <div><label className="mb-1 block text-xs text-slate-500">Source</label><input className={`${fieldClass} !w-48`} value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} /></div>
-            <div><label className="mb-1 block text-xs text-slate-500">State (optional)</label><input className={`${fieldClass} !w-40`} value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} /></div>
-            <div><label className="mb-1 block text-xs text-slate-500">District (optional)</label><input className={`${fieldClass} !w-40`} value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} /></div>
+            <div><label className="mb-1 block text-xs text-slate-500">Source (pick or type)</label><input className={`${fieldClass} !w-56`} list="army-source-list" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} placeholder="District Sainik Board" /></div>
+            <div><label className="mb-1 block text-xs text-slate-500">State (pick or type)</label><input className={`${fieldClass} !w-48`} list="army-state-list" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value, district: INDIAN_STATES.includes(e.target.value) && e.target.value !== form.state ? "" : form.district })} placeholder="All India" /></div>
+            <div><label className="mb-1 block text-xs text-slate-500">District (pick or type)</label><input className={`${fieldClass} !w-48`} list="army-district-list" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} placeholder={form.state ? "All districts" : "Pick a state first, or type"} /></div>
+            <div><label className="mb-1 block text-xs text-slate-500">Name of the link * (pick or type)</label><input className={`${fieldClass} !w-72`} required list="army-name-list" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="District Sainik Board, Lucknow" /></div>
+            <datalist id="army-source-list">{sourceOptions.map((v) => <option key={v} value={v} />)}</datalist>
+            <datalist id="army-state-list">{INDIAN_STATES.map((v) => <option key={v} value={v} />)}</datalist>
+            <datalist id="army-district-list">{districtOptions.map((v) => <option key={v} value={v} />)}</datalist>
+            <datalist id="army-name-list">{nameOptions.map((v) => <option key={v} value={v} />)}</datalist>
             <button type="submit" className={btn.primary}>Make a link</button>
           </form>
           <table className="min-w-full text-sm">
