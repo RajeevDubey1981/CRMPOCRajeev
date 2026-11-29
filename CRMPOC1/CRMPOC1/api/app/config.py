@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     wa_army_receipt_template: str = ""  # Meta-approved template: application received ({{1}} name, {{2}} reference). Empty = not sent, the team follows up by call
     wa_army_briefing_template: str = ""  # Meta-approved template: briefing booked ({{1}} name, {{2}} when, {{3}} reference)
     army_whatsapp_number: str = ""  # the INDcool business number, digits with country code, for the "apply on WhatsApp" and buyer links
+    army_form_base_url: str = "https://www.indcool.in/army-store/"  # where the public application page is shown to people; its data goes to this CRM
+    army_form_origins: str = "https://www.indcool.in,https://indcool.in"  # websites whose page may call the public application API
     veteran_otp_test_mode: bool = False  # local preview only: the OTP is shown on screen instead of being sent. Never true in production.
     wa_phone_number_id: str = ""
     wa_access_token: str = ""

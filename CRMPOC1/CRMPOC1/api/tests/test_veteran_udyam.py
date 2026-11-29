@@ -422,3 +422,32 @@ class VeteranUdyamTests(SalesTestBase):
         self.assertEqual(self.client.put("/api/sales/veteran/settings", json={"security": 150000, "stock": 850000}, headers=self.h(self.amit)).status_code, 403)
         self.assertEqual(self.client.put("/api/sales/veteran/settings", json={"security": 150000, "stock": 850000}, headers=self.h(self.admin)).status_code, 200)
         self.assertEqual(self.get("/api/sales/veteran/settings", self.admin).json()["stock"], 850000)
+
+    # ---------------- the INDcool website page ----------------
+    def test_links_are_given_as_website_addresses(self):
+        code = self.link()
+        row = self.get("/api/sales/veteran/links", self.admin).json()[0]
+        self.assertEqual(row["url"], f"https://www.indcool.in/army-store/?c={code}")
+        from app.config import settings
+        saved = settings.army_form_base_url
+        settings.army_form_base_url = ""
+        try:
+            settings.app_public_url = "https://crm.example"
+            self.assertEqual(self.get("/api/sales/veteran/links", self.admin).json()[0]["url"], f"https://crm.example/army-store/{code}")
+        finally:
+            settings.army_form_base_url = saved
+            settings.app_public_url = ""
+
+    def test_the_website_may_call_the_application_api_but_other_sites_may_not(self):
+        code = self.link()
+        url = f"/api/public/veteran-udyam/{code}/otp/send"
+        ok = self.client.options(url, headers={"Origin": "https://www.indcool.in", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
+        self.assertEqual(ok.status_code, 204)
+        self.assertEqual(ok.headers["access-control-allow-origin"], "https://www.indcool.in")
+        got = self.client.get(f"/api/public/veteran-udyam/{code}", headers={"Origin": "https://indcool.in"})
+        self.assertEqual(got.headers["access-control-allow-origin"], "https://indcool.in")
+        other = self.client.get(f"/api/public/veteran-udyam/{code}", headers={"Origin": "https://evil.example"})
+        self.assertNotIn("access-control-allow-origin", other.headers)
+        # the rest of the CRM does not get this
+        crm = self.client.get("/api/sales/veteran/links", headers={**self.h(self.admin), "Origin": "https://www.indcool.in"})
+        self.assertNotIn("access-control-allow-origin", crm.headers)

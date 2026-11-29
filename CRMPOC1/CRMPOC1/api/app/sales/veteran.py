@@ -332,11 +332,41 @@ class LinkIn(BaseModel):
     fallback_user_id: Optional[int] = None
 
 
+def form_url(code: str) -> str:
+    """The address people are given: the INDcool website page when it is set, otherwise the CRM's own page."""
+    base = (settings.army_form_base_url or "").strip()
+    if base:
+        return f"{base.rstrip('/')}/?c={code}"
+    return f"{(settings.app_public_url or '').rstrip('/')}/army-store/{code}"
+
+
+def install_public_cors(app) -> None:
+    """Lets the INDcool website's application page call the public application API from another domain.
+    Only this API and only the listed websites; the rest of the CRM keeps its normal CORS rules."""
+    from fastapi import Response
+
+    allowed = {o.strip() for o in (settings.army_form_origins or "").split(",") if o.strip()}
+
+    @app.middleware("http")
+    async def army_store_cors(request, call_next):
+        origin = request.headers.get("origin", "")
+        if not request.url.path.startswith("/api/public/veteran-udyam") or origin not in allowed:
+            return await call_next(request)
+        headers = {"Access-Control-Allow-Origin": origin, "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                   "Access-Control-Allow-Headers": "content-type", "Access-Control-Max-Age": "600"}
+        if request.method == "OPTIONS":
+            return Response(status_code=204, headers=headers)
+        response = await call_next(request)
+        for k, v in headers.items():
+            response.headers[k] = v
+        return response
+
+
 def _out(row: SalesCampaignLink, n: int = 0) -> dict:
     return {
         "id": row.id, "code": row.code, "label": row.label, "source": row.source, "state": row.state, "district": row.district,
         "owner_user_id": row.owner_user_id, "fallback_user_id": row.fallback_user_id, "is_active": row.is_active, "applications": n,
-        "path": f"/army-store/{row.code}",
+        "path": f"/army-store/{row.code}", "url": form_url(row.code),
     }
 
 

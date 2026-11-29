@@ -40,7 +40,7 @@ export default function ArmyStorePage() {
   async function toggle(l) {
     try { await salesApi.armySwitchLink(l.id, !l.is_active); reloadLinks(); } catch (err) { setMsg(errText(err)); }
   }
-  const full = (l) => `${window.location.origin}${l.path}`;
+  const full = (l) => l.url || `${window.location.origin}${l.path}`;
   async function copy(l) {
     try { await navigator.clipboard.writeText(full(l)); setCopied(l.code); setTimeout(() => setCopied(""), 1500); } catch { setMsg(full(l)); }
   }
@@ -143,7 +143,7 @@ export default function ArmyStorePage() {
                 <tr key={l.id} className={l.is_active ? "" : "opacity-50"}>
                   <td className="py-1.5 pr-3 font-medium">{l.label}</td><td className="pr-3">{l.source}</td>
                   <td className="pr-3">{[l.district, l.state].filter(Boolean).join(", ") || "All India"}</td><td className="pr-3">{l.applications}</td>
-                  <td className="pr-3"><a className="text-indcool-blue hover:underline" href={l.path} target="_blank" rel="noreferrer">{l.path}</a></td>
+                  <td className="pr-3"><a className="text-indcool-blue hover:underline" href={full(l)} target="_blank" rel="noreferrer">{full(l)}</a></td>
                   <td className="whitespace-nowrap">
                     <button type="button" className={btn.plain} onClick={() => copy(l)}>{copied === l.code ? "Copied" : "Copy link"}</button>
                     <button type="button" className={btn.plain} onClick={() => toggle(l)}>{l.is_active ? "Switch off" : "Switch on"}</button>

@@ -89,6 +89,9 @@ app.include_router(queries.router)
 app.include_router(sales_router)
 app.include_router(veteran_admin_router)
 app.include_router(veteran_public_router)
+from app.sales.veteran import install_public_cors  # noqa: E402
+
+install_public_cors(app)
 app.include_router(sales_ext_router)
 app.include_router(marketing_router)
 app.include_router(parts_router)

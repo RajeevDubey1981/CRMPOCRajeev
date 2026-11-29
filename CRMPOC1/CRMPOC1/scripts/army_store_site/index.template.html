@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Apply for an INDcool Army Store | INDcool Veteran Udyam Programme</title>
+<style>
+:root{--navy:#2a4a96;--navy-d:#223d80;--navy-t:#2f50a0;--tint:#eef2fb;--line:#b9c5e3;--ink:#1d2f66;--mute:#5a6fa5}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font-family:Lato,"Segoe UI",Arial,sans-serif;line-height:1.5;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.top{background:var(--navy);color:#fff}
+.top div{max-width:760px;margin:0 auto;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top span{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#dbe4fb}
+.top i{font-style:normal;font-size:11px;font-weight:700;background:rgba(255,255,255,.16);padding:5px 12px;border-radius:99px}
+main{max-width:760px;margin:0 auto;padding:20px 12px}
+.card{border:1px solid rgba(42,74,150,.22);border-radius:26px;box-shadow:0 12px 40px -18px rgba(42,74,150,.35);padding:22px 18px;position:relative;overflow:hidden;animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+@media(min-width:640px){.card{padding:32px}main{padding-top:32px}}
+.head{display:flex;flex-direction:column-reverse;align-items:center;gap:14px;text-align:center}
+@media(min-width:640px){.head{flex-direction:row;justify-content:space-between;align-items:flex-start;text-align:left}}
+.tag{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--navy-t)}
+h1{margin:4px 0 0;font-size:26px;line-height:1.15;font-weight:800;color:var(--navy)}
+@media(min-width:640px){h1{font-size:30px}}
+.logo{height:64px;width:auto;mix-blend-mode:multiply;animation:logo .8s ease both}
+@media(min-width:640px){.logo{height:76px}}
+.lead{margin:14px 0 0;color:#3a4f8a;font-size:15px;text-align:center}
+@media(min-width:640px){.lead{text-align:left}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+@media(min-width:640px){.chips{justify-content:flex-start}}
+.chips span{background:var(--tint);color:var(--navy-t);font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px}
+.bar{margin-top:22px;height:8px;border-radius:99px;background:var(--tint);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--navy);border-radius:99px;width:33.3%;transition:width .5s cubic-bezier(.3,.7,.2,1)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:8px;font-size:12px;font-weight:700}
+.steps button{background:none;border:0;padding:4px 0;color:#8a9bc6;font:inherit;font-weight:700}
+.steps button.on{color:var(--navy)}
+.steps b{display:grid;place-items:center;margin:0 auto 4px;width:28px;height:28px;border-radius:50%;background:#e8edf8;color:var(--mute);font-size:12px}
+.steps button.on b{background:var(--navy);color:#fff}
+.steps button.cur b{animation:pop .45s cubic-bezier(.2,.8,.3,1.2) both}
+.panel{display:grid;grid-template-columns:1fr;gap:16px;margin-top:20px;animation:slide .38s cubic-bezier(.2,.7,.2,1) both}
+@media(min-width:640px){.panel{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}}
+label.l{display:block;margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--navy-t)}
+input,select{width:100%;min-height:48px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 14px;transition:box-shadow .2s,border-color .2s}
+input::placeholder{color:#8a9bc6}
+input:focus,select:focus{outline:none;border-color:var(--navy-t);box-shadow:0 0 0 4px rgba(47,80,160,.16)}
+select{appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'><path d='M1 1l6 6 6-6' fill='none' stroke='%232f50a0' stroke-width='2' stroke-linecap='round'/></svg>") no-repeat right 14px center;padding-right:38px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:50px;border:0;border-radius:99px;background:var(--navy);color:#fff;font:inherit;font-size:16px;font-weight:800;padding:0 30px;cursor:pointer;box-shadow:0 6px 16px rgba(42,74,150,.22);transition:transform .15s,background .2s,box-shadow .2s}
+.btn:hover:not(:disabled){background:var(--navy-d);transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.5;box-shadow:none}
+.ghost{min-height:48px;border:2px solid var(--navy-t);border-radius:99px;background:#fff;color:var(--navy-t);font:inherit;font-size:14px;font-weight:800;padding:0 20px;cursor:pointer}
+.ghost:disabled{opacity:.5}
+.ghost.grey{border-color:var(--line);color:var(--mute)}
+.badge{background:var(--navy);color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:99px;animation:pop .45s both}
+.note{font-size:13px;color:#3a4f8a;background:#f3f6fd;border-radius:12px;padding:12px 14px}
+.msg{font-size:14px;color:#3a4f8a;margin:8px 0 0}
+.errtxt{font-size:14px;font-weight:700;color:var(--navy);margin:8px 0 0}
+.errbox{margin-top:16px;border:2px solid var(--navy);background:var(--tint);color:var(--navy);font-weight:700;border-radius:12px;padding:12px 14px;font-size:14px;animation:pop .35s both}
+.test{margin:8px 0 0;font-size:13px;color:var(--navy);background:var(--tint);border:1px solid rgba(42,74,150,.3);border-radius:10px;padding:8px 12px}
+.chk{display:flex;gap:12px;align-items:flex-start;border:1px solid #d5ddf0;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.35;cursor:pointer}
+.chk input{width:20px;height:20px;min-height:0;margin:2px 0 0;accent-color:var(--navy-t);flex:none}
+.hp{position:absolute;left:-9999px}
+.actions{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.94);border-top:1px solid #d5ddf0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));backdrop-filter:blur(6px)}
+.actions div{max-width:760px;margin:0 auto;display:flex;gap:12px}
+.actions .btn{flex:1}
+@media(min-width:640px){.actions{position:static;background:none;border:0;padding:0;margin-top:24px;backdrop-filter:none}.actions div{max-width:none}.actions .btn{flex:none}}
+.small{font-size:12px;color:var(--mute);margin:22px 0 0;text-align:center}
+@media(min-width:640px){.small{text-align:left}}
+.done{text-align:center;padding:24px 0 8px;position:relative}
+.ring{position:relative;width:96px;height:96px;margin:0 auto;display:grid;place-items:center}
+.ring:before{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(42,74,150,.25);animation:ringp 1.6s ease-out infinite}
+.ring svg{position:relative;animation:pop .45s both}
+.ring path{stroke-dasharray:48;stroke-dashoffset:48;animation:draw .7s .25s ease forwards}
+.done h2{margin:20px 0 0;font-size:28px;font-weight:800;color:var(--navy);animation:rise .6s both}
+.ref{display:inline-block;margin-top:12px;background:var(--tint);color:var(--navy-t);font:700 17px ui-monospace,Consolas,monospace;letter-spacing:.08em;padding:8px 20px;border-radius:99px}
+.done p{max-width:440px;margin:14px auto 0;color:#3a4f8a;font-size:15px}
+.conf{position:absolute;top:0;left:0;right:0;height:160px;overflow:hidden;pointer-events:none}
+.conf i{position:absolute;top:0;width:9px;height:14px;border-radius:2px;animation:conf 2.2s ease-in infinite}
+.hide{display:none!important}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes slide{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes ringp{0%{transform:scale(.6);opacity:.7}100%{transform:scale(2.1);opacity:0}}
+@keyframes conf{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(160px) rotate(300deg);opacity:0}}
+@keyframes logo{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ring path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div class="top"><div><span>INDcool Veteran Udyam Programme</span><i>Made in India</i></div></div>
+<main>
+<div class="card" id="card">
+  <div id="loading" style="padding:30px 0;text-align:center;color:#5a6fa5">Loading…</div>
+  <div id="bad" class="hide" style="padding:30px 0;text-align:center;font-weight:700;color:#2a4a96"></div>
+
+  <form id="f" class="hide" novalidate>
+    <div class="head">
+      <div><div class="tag">INDcool Veteran Udyam Programme</div><h1>Apply for an INDcool Army Store</h1></div>
+      <img class="logo" src="indcool-logo.jpg" alt="INDcool, Made in India Made for Indians">
+    </div>
+    <p class="lead">Open to applicants across India. Open an INDcool Army Store, an INDcool franchise outlet exclusively for ex-servicemen, serving personnel of the Army, Navy, Air Force, police, BSF and other paramilitary forces, and their families. Applications are free. Shortlisted candidates receive the proposed territory, investment and commercial terms in writing.</p>
+    <div class="chips"><span>Free to apply</span><span>All India</span><span>Terms in writing</span></div>
+
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="steps" id="steps">
+      <button type="button" data-s="0"><b>1</b>Verify</button>
+      <button type="button" data-s="1"><b>2</b>Eligibility</button>
+      <button type="button" data-s="2"><b>3</b>Finish</button>
+    </div>
+
+    <input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <!-- step 1 -->
+    <div class="panel" data-p="0" id="p0">
+      <div class="full"><label class="l" for="name">Full name *</label><input id="name" required autocomplete="name" placeholder="As on your ID"></div>
+      <div class="full">
+        <label class="l" for="mobile">Mobile *</label>
+        <div class="row">
+          <input id="mobile" required inputmode="tel" autocomplete="tel" value="+91 " style="max-width:320px">
+          <span class="badge hide" id="vbadge">&#10003; Mobile verified</span>
+          <button type="button" class="ghost" id="sendotp">Send OTP on WhatsApp</button>
+        </div>
+        <div class="row hide" id="otprow" style="margin-top:12px">
+          <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="&bull; &bull; &bull; &bull; &bull; &bull;" style="max-width:180px;text-align:center;font-size:20px;letter-spacing:.4em">
+          <button type="button" class="btn" id="checkotp" disabled style="min-height:48px;padding:0 24px">Verify</button>
+        </div>
+        <div class="msg hide" id="otpmsg"></div>
+        <div class="test hide" id="otptest"></div>
+        <div class="errtxt hide" id="otperr"></div>
+      </div>
+    </div>
+
+    <!-- step 2 -->
+    <div class="panel hide" data-p="1" id="p1">
+      <div><label class="l" for="state">State *</label><select id="state" required></select></div>
+      <div><label class="l" for="district">District / city *</label><select id="district" required></select><input id="districtText" class="hide" placeholder="Choose a state first"></div>
+      <div><label class="l" for="pin">PIN code *</label><input id="pin" required inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" title="6 digit PIN code"></div>
+      <div><label class="l" for="category">Applicant category *</label><select id="category" required></select></div>
+      <div><label class="l" for="premises">Do you have premises available? *</label><select id="premises" required></select></div>
+      <div><label class="l" for="invest">Investment range (optional)</label><select id="invest"></select></div>
+    </div>
+
+    <!-- step 3 -->
+    <div class="panel hide" data-p="2" id="p2">
+      <div><label class="l" for="biz">Business name (optional)</label><input id="biz"></div>
+      <div><label class="l" for="email">Email (optional)</label><input id="email" type="email" inputmode="email" autocomplete="email"></div>
+      <div><label class="l" for="idtype">Service ID / Aadhaar / other government ID (optional)</label><select id="idtype"></select></div>
+      <div><label class="l" for="idnum">ID number (optional)</label><input id="idnum" autocomplete="off" placeholder="Seen only by the approver"></div>
+      <p class="note full">&#128274; Optional. It helps us confirm your service quickly. It is kept encrypted, never shown in links, and seen only by the approver. If you skip it, we will ask for proof after your application is shortlisted.</p>
+      <label class="chk full"><input type="checkbox" id="cb" checked>I would like a callback about this application.</label>
+      <label class="chk full"><input type="checkbox" id="wa" checked>I agree to receive WhatsApp updates from INDcool about this Army Store application. I can opt out at any time.</label>
+      <label class="chk full"><input type="checkbox" id="priv" required>I have read the privacy notice and agree that INDcool may use these details to process my Army Store application. *</label>
+    </div>
+
+    <div class="errbox hide" id="err"></div>
+    <div class="actions"><div>
+      <button type="button" class="ghost grey hide" id="back">Back</button>
+      <button type="button" class="btn" id="next">Continue</button>
+    </div></div>
+    <p class="small">Questions? Call toll free 1800 11 9515 or write to info@indcool.in.</p>
+  </form>
+
+  <div id="done" class="done hide">
+    <div class="conf" id="conf"></div>
+    <div class="ring"><svg width="88" height="88" viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="24" fill="#fff" stroke="#2a4a96" stroke-width="2"/><path d="M15 27l8 8 15-17" stroke="#2a4a96" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2>Application received</h2>
+    <div class="ref" id="ref"></div>
+    <p>Your INDcool Army Store application has been received. Reference <b id="ref2"></b>. Our team will review it and contact you through your selected channel.</p>
+    <img class="logo" src="indcool-logo.jpg" alt="INDcool" style="margin-top:22px;height:60px">
+    <div><button type="button" class="ghost" id="another" style="margin-top:22px">Submit another application</button></div>
+  </div>
+</div>
+</main>
+
+<script>
+(function () {
+  // The page is shown on the INDcool website. Every answer goes to the INDcool CRM, which keeps all the data.
+  var API = "__API__";
+  var GEO = __GEO__;
+  var qs = new URLSearchParams(location.search);
+  var code = (qs.get("c") || "").replace(/[^A-Za-z0-9_-]/g, "");
+  var $ = function (id) { return document.getElementById(id); };
+  var step = 0, token = "", tokenPhone = "", wait = 0, waitTimer = null, key = newKey(), opts = null, link = null;
+
+  function newKey() { try { return crypto.randomUUID(); } catch (e) { return "k-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10); } }
+  function show(el, on) { $(el).classList.toggle("hide", !on); }
+  function fill(sel, items, first) {
+    var s = $(sel); s.innerHTML = "";
+    if (first !== false) { var o = document.createElement("option"); o.value = ""; o.textContent = first || "Choose"; s.appendChild(o); }
+    (items || []).forEach(function (t) { var o2 = document.createElement("option"); o2.value = t; o2.textContent = t; s.appendChild(o2); });
+  }
+  function msg(e) { var d = e && e.detail; if (Array.isArray(d)) return d.map(function (x) { return x.msg; }).join("; "); return d || "Something went wrong. Please try again, or call 1800 11 9515."; }
+  function call(method, path, body) {
+    return fetch(API + path, { method: method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw j; return j; }); });
+  }
+
+  // ---- load the link and the lists
+  if (!code) { fail("This link is not valid. Please use the link you were given."); }
+  else {
+    Promise.all([call("GET", "/api/public/veteran-udyam/" + code), call("GET", "/api/public/veteran-udyam/options")]).then(function (r) {
+      link = r[0]; opts = r[1];
+      fill("state", GEO.states);
+      fill("category", opts.categories); fill("premises", opts.premises); fill("invest", opts.investment, "Choose"); fill("idtype", opts.id_types, false);
+      if (link.state) { $("state").value = link.state; districts(); if (link.district) $("district").value = link.district; }
+      else districts();
+      show("loading", false); show("f", true); go(0);
+    }).catch(function (e) { fail(msg(e) === "This link is not valid." || e && e.detail ? msg(e) : "We could not open the form right now. Please try again in a moment, or call 1800 11 9515."); });
+  }
+  function fail(t) { show("loading", false); $("bad").textContent = t; show("bad", true); }
+
+  function districts() {
+    var list = GEO.districts[$("state").value] || [];
+    show("district", list.length > 0); show("districtText", list.length === 0);
+    $("district").required = list.length > 0; $("districtText").required = list.length === 0;
+    fill("district", list);
+  }
+  $("state").addEventListener("change", districts);
+  function districtValue() { return $("district").classList.contains("hide") ? $("districtText").value.trim() : $("district").value; }
+
+  // ---- steps
+  function go(n) {
+    step = n;
+    [0, 1, 2].forEach(function (i) { show("p" + i, i === n); });
+    $("barfill").style.width = ((n + 1) / 3 * 100) + "%";
+    [].forEach.call($("steps").children, function (b, i) { b.className = i <= n ? "on" + (i === n ? " cur" : "") : ""; b.firstChild.textContent = i < n ? "✓" : String(i + 1); });
+    show("back", n > 0); $("next").textContent = n < 2 ? "Continue" : "Submit application";
+    show("err", false);
+    var p = $("p" + n); p.style.animation = "none"; void p.offsetWidth; p.style.animation = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("steps").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && +b.dataset.s < step) go(+b.dataset.s); });
+  $("back").addEventListener("click", function () { go(Math.max(0, step - 1)); });
+  function valid() {
+    var els = $("p" + step).querySelectorAll("input,select");
+    for (var i = 0; i < els.length; i++) { if (!els[i].classList.contains("hide") && !els[i].checkValidity()) { els[i].reportValidity(); return false; } }
+    return true;
+  }
+  function problem(t) { $("err").textContent = t; show("err", true); }
+  var verified = function () { return !!token && tokenPhone === $("mobile").value; };
+
+  $("next").addEventListener("click", function () {
+    show("err", false);
+    if (!valid()) return;
+    if (step === 0 && !verified()) return problem("Please verify your mobile number with the OTP first.");
+    if (step < 2) return go(step + 1);
+    if (!verified()) { go(0); return problem("Please verify your mobile number with the OTP first."); }
+    submit();
+  });
+
+  // ---- mobile OTP
+  $("mobile").addEventListener("input", function () { token = ""; tokenPhone = ""; show("vbadge", false); show("sendotp", true); show("otprow", false); show("otpmsg", false); show("otptest", false); show("otperr", false); $("mobile").disabled = false; });
+  function tick() {
+    var b = $("sendotp");
+    if (wait > 0) { b.textContent = "Resend in " + wait + "s"; b.disabled = true; wait--; waitTimer = setTimeout(tick, 1000); }
+    else { b.textContent = "Resend OTP"; b.disabled = false; }
+  }
+  $("sendotp").addEventListener("click", function () {
+    show("otperr", false); $("sendotp").disabled = true;
+    call("POST", "/api/public/veteran-udyam/" + code + "/otp/send", { mobile: $("mobile").value }).then(function (d) {
+      show("otprow", true); $("otpmsg").textContent = "A 6 digit code was sent to this number on WhatsApp."; show("otpmsg", true);
+      if (d.test_code) { $("otptest").textContent = "Test mode only: your code is " + d.test_code + ". In real use it comes on WhatsApp."; show("otptest", true); }
+      clearTimeout(waitTimer); wait = d.resend_after_seconds || 30; tick();
+    }).catch(function (e) { $("otperr").textContent = msg(e); show("otperr", true); $("sendotp").disabled = false; });
+  });
+  $("otp").addEventListener("input", function () { this.value = this.value.replace(/\D/g, ""); $("checkotp").disabled = this.value.length !== 6; });
+  $("checkotp").addEventListener("click", function () {
+    show("otperr", false); $("checkotp").disabled = true;
+    call("POST", "/api/public/veteran-udyam/" + code + "/otp/verify", { mobile: $("mobile").value, otp: $("otp").value }).then(function (d) {
+      token = d.token; tokenPhone = $("mobile").value; $("mobile").disabled = true;
+      show("vbadge", true); show("sendotp", false); show("otprow", false); show("otpmsg", false); show("otptest", false);
+    }).catch(function (e) { $("otperr").textContent = msg(e); show("otperr", true); $("checkotp").disabled = $("otp").value.length !== 6; });
+  });
+
+  // ---- submit
+  function submit() {
+    var btn = $("next"); btn.disabled = true; btn.textContent = "Sending…";
+    var idnum = $("idnum").value.trim();
+    call("POST", "/api/public/veteran-udyam/" + code, {
+      key: key, otp_token: token, name: $("name").value.trim(), mobile: $("mobile").value, state: $("state").value, district: districtValue(), pincode: $("pin").value,
+      category: $("category").value, premises: $("premises").value, investment: $("invest").value || null, business_name: $("biz").value.trim() || null,
+      email: $("email").value.trim() || null, id_type: idnum ? $("idtype").value : null, id_number: idnum || null,
+      want_callback: $("cb").checked, want_whatsapp: $("wa").checked, privacy_ok: $("priv").checked, website: $("website").value
+    }).then(function (d) {
+      $("ref").textContent = d.reference; $("ref2").textContent = d.reference;
+      show("f", false); show("done", true); confetti(); window.scrollTo({ top: 0, behavior: "smooth" });
+    }).catch(function (e) { problem(msg(e)); }).then(function () { btn.disabled = false; btn.textContent = step < 2 ? "Continue" : "Submit application"; });
+  }
+  function confetti() {
+    var c = $("conf"), cols = ["#2a4a96", "#1f3a7d", "#2f50a0", "#223d80"]; c.innerHTML = "";
+    for (var i = 0; i < 22; i++) { var s = document.createElement("i"); s.style.left = (i * 4.7 % 100) + "%"; s.style.background = cols[i % 4]; s.style.animationDelay = ((i % 7) * 0.18) + "s"; s.style.animationDuration = (1.8 + (i % 5) * 0.25) + "s"; c.appendChild(s); }
+  }
+  $("another").addEventListener("click", function () {
+    key = newKey(); token = ""; tokenPhone = ""; ["name", "pin", "biz", "email", "idnum", "otp"].forEach(function (i) { $(i).value = ""; });
+    $("mobile").value = "+91 "; $("mobile").disabled = false; $("priv").checked = false;
+    show("vbadge", false); show("sendotp", true); $("sendotp").disabled = false; $("sendotp").textContent = "Send OTP on WhatsApp"; show("otprow", false); show("otpmsg", false); show("otptest", false);
+    show("done", false); show("f", true); go(0);
+  });
+})();
+</script>
+</body>
+</html>

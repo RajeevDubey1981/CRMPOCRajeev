@@ -120,10 +120,14 @@ def send_event(main_db: Session | None, sdb: Session, lead: SalesLead, event: st
 
 # ---------------- incoming WhatsApp ----------------
 def _form_link(sdb: Session) -> str | None:
-    base = (settings.app_public_url or "").rstrip("/")
     link = sdb.scalar(select(SalesCampaignLink).where(SalesCampaignLink.campaign == CAMPAIGN, SalesCampaignLink.is_active.is_(True), SalesCampaignLink.district.is_(None)).order_by(SalesCampaignLink.id))
     link = link or sdb.scalar(select(SalesCampaignLink).where(SalesCampaignLink.campaign == CAMPAIGN, SalesCampaignLink.is_active.is_(True)).order_by(SalesCampaignLink.id))
-    return f"{base}/army-store/{link.code}" if link and base else None
+    if link is None:
+        return None
+    from app.sales.veteran import form_url
+
+    url = form_url(link.code)
+    return url if url.startswith("http") else None
 
 
 def handle_inbound(main_db: Session, conv_id: int, msg_id: int) -> None:
