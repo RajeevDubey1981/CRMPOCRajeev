@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 SITE = HERE / "army_store_site"
 OUT = SITE / "build"
 LOGO = HERE.parent / "ui" / "src" / "assets" / "indcool-logo-tagline.jpg"
+PORTRAIT = HERE.parent / "ui" / "src" / "assets" / "maj-gen-padhi.jpg"
 ENV = HERE / "website-server.env"
 REMOTE_DIR = "/var/www/indcool.in/public_html/public/army-store"  # the website's web root is public_html/public
 
@@ -32,6 +33,7 @@ def build(api: str) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "index.html").write_text(html, encoding="utf-8")
     shutil.copyfile(LOGO, OUT / "indcool-logo.jpg")
+    shutil.copyfile(PORTRAIT, OUT / "maj-gen-padhi.jpg")
     return OUT
 
 
@@ -59,7 +61,7 @@ def upload(folder: Path) -> None:
             sftp.mkdir(REMOTE_DIR)
         except OSError:
             pass  # it exists already
-        for f in ("index.html", "indcool-logo.jpg"):
+        for f in ("index.html", "indcool-logo.jpg", "maj-gen-padhi.jpg"):
             sftp.put(str(folder / f), f"{REMOTE_DIR}/{f}")
             print("uploaded", f)
         sftp.close()

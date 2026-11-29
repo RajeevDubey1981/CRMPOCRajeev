@@ -182,7 +182,7 @@ def handle_inbound(main_db: Session, conv_id: int, msg_id: int) -> None:
                     from app.services import whatsapp_inbox
 
                     try:
-                        whatsapp_inbox.send_text(main_db, conv, f"Thank you for your interest in the INDcool Veteran Udyam Programme (INDcool Army Store). Please fill in the application here: {link}", None)
+                        whatsapp_inbox.send_text(main_db, conv, f"Thank you for your interest in the INDcool Veteran Udyam Programme (INDcool Army Store), initiated by Major General Ramesh Chandra Padhi (Retd.). Please fill in the application here: {link}", None)
                     except whatsapp_inbox.SendError:
                         logger.info("army store form link not sent in chat")
         finally:
