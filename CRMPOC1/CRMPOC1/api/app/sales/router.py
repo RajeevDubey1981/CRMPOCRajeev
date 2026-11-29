@@ -236,7 +236,7 @@ def sales_enabled_flag(_: User = Depends(get_current_user)):
 @router.get("/leads")
 def list_leads(
     q: str = "", status_: str = Query("", alias="status"), lead_type: str = "", heat: str = "", priority: str = "", owner: str = "",
-    source: str = "", kpi: str = "", csd_tier: str = "", sort: str = "pri", limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
+    source: str = "", kpi: str = "", csd_tier: str = "", campaign: str = "", stage: str = "", sort: str = "pri", limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
     date_from: Optional[date] = None, date_to: Optional[date] = None,
     ctx: Ctx = Depends(get_ctx), sdb: Session = Depends(get_sales_db), main_db: Session = Depends(get_db),
 ):
@@ -285,6 +285,10 @@ def list_leads(
         if priority and (r.priority != priority or not open_(r)):
             return False
         if source and r.source != source:
+            return False
+        if campaign and r.campaign != campaign:
+            return False
+        if stage and r.application_stage != stage:
             return False
         if csd_tier:
             if r.lead_type not in ("csd", "gem"):

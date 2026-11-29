@@ -47,6 +47,7 @@ SETTING_DEFAULTS = {
     "company_address": "OC528, Gaur City, Greater Noida West, Uttar Pradesh", "company_gstin": "09AAHCI6192D1ZE",
     "bank_name": "HDFC Bank", "bank_account_name": "INDCOOL ELECTRICALS PVT. LTD", "bank_account_no": "99909891572565",
     "bank_ifsc": "HDFC0006490", "bank_branch": "Kasna, Greater Noida",
+    "army_security_amount": "200000", "army_stock_amount": "800000",  # INDcool Army Store: refundable security, opening stock (rupees); change in Sales > Army Store
     "auto_assign_new": "0",  # 1 = a new lead is given by the rules at once; 0 = it waits for the Sales manager to give it
 }
 
@@ -260,7 +261,7 @@ def create_lead(main_db: Session | None, sdb: Session, data: dict, created_by: U
     text = " ".join(str(data.get(k) or "") for k in ("item", "message", "details"))
     source = data.get("source") or "Typed in"
 
-    dup = find_open_duplicate(sdb, phone)
+    dup = None if data.get("allow_duplicate") else find_open_duplicate(sdb, phone)  # an application is its own record, even if the number is an open lead
     if dup is not None and data.get("crm_kind") != "partner":
         dup.asked_again_at = now()
         log(sdb, dup, "system", f"Asked again from {source}" + (f" ({data.get('crm_ref')})" if data.get("crm_ref") else "") + (f": {data.get('message')}" if data.get("message") else ""))
@@ -298,7 +299,7 @@ def create_lead(main_db: Session | None, sdb: Session, data: dict, created_by: U
     if data.get("crm_ref"):
         log(sdb, lead, "system", f"Lead made by itself from {source}, registered in the CRM as {data['crm_ref']}")
     else:
-        log(sdb, lead, "system", f"Lead added by hand ({source})", created_by)
+        log(sdb, lead, "system", f"Application received from {source}" if data.get("allow_duplicate") else f"Lead added by hand ({source})", created_by)
     if owner:
         log(sdb, lead, "give", "Given by the rules (lead type, then place)" if not data.get("owner_user_id") else "Given to the owner")
         if main_db is not None:
@@ -549,4 +550,14 @@ def lead_out(lead: SalesLead, names: dict[int, str] | None = None) -> dict:
         "campaign_reply_at": aware(lead.campaign_reply_at).isoformat() if lead.campaign_reply_at else None,
         "campaign_reply_text": lead.campaign_reply_text,
         "csd_tier": lead.csd_tier,
+        "campaign": lead.campaign,
+        "application": ({
+            "ref": lead.application_ref, "stage": lead.application_stage, "category": lead.applicant_category, "premises": lead.premises,
+            "investment": lead.investment_range, "requested_type": lead.requested_dealer_type, "id_type": lead.id_type,
+            "id_last4": lead.id_last4, "has_id": bool(lead.id_sealed), "consent_callback": lead.consent_callback,
+            "consent_whatsapp": lead.consent_whatsapp, "consent_version": lead.consent_version,
+            "consent_at": aware(lead.consent_at).isoformat() if lead.consent_at else None, "territory_review": lead.territory_review,
+            "approval_ref": lead.approval_ref, "approval_at": aware(lead.approval_at).isoformat() if lead.approval_at else None,
+            "stage_reason": lead.stage_reason, "link_code": lead.link_code,
+        } if lead.campaign else None),
     }

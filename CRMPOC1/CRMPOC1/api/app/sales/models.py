@@ -153,6 +153,108 @@ class SalesLead(SalesBase, Stamped):
     order_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ---- campaign applications (INDcool Veteran Udyam Programme: an application for an INDcool Army Store) ----
+    campaign: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
+    application_ref: Mapped[str | None] = mapped_column(String(30), unique=True, nullable=True)
+    application_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # the form's one-time key, so a retry makes nothing new
+    link_code: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    applicant_category: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    premises: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    investment_range: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    requested_dealer_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    id_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    id_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    id_sealed: Mapped[str | None] = mapped_column(Text, nullable=True)  # the full ID number, encrypted; only an approver reads it
+    consent_callback: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    consent_whatsapp: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    consent_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    territory_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    application_stage: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    approval_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)  # the written authorisation: authority, reference and date
+    approval_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    approval_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stage_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)  # why it is on hold, withdrawn or rejected
+    briefing_at: Mapped[str | None] = mapped_column(String(60), nullable=True)  # when the briefing is booked, as the coordinator wrote it
+    stock_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stock_ready_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    stock_ready_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)  # the order or dispatch number of the opening stock
+    dealer_registration_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the Dealer Master (partner registration) record, made or linked once
+    dealer_registration_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+
+class SalesCampaignLink(SalesBase, Stamped):
+    """One link (and QR) per district board or association for a campaign form. The code is all that is in the address."""
+
+    __tablename__ = "sales_campaign_link"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)  # e.g. "District Sainik Board, Lucknow"
+    source: Mapped[str] = mapped_column(String(100), nullable=False, default="Website")
+    state: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    district: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    owner_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the district coordinator
+    fallback_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class SalesArmyPayment(SalesBase):
+    """Money for an INDcool Army Store: the refundable security and the opening stock are recorded apart, each with its own
+    receipt, and each verified by Finance (never by the person who recorded it)."""
+
+    __tablename__ = "sales_army_payment"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("sales_lead.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # security | stock
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    received_on: Mapped[date] = mapped_column(Date, nullable=False)
+    mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(120), nullable=True)  # bank / UTR / cheque reference
+    receipt_no: Mapped[str] = mapped_column(String(60), nullable=False)
+    invoice_no: Mapped[str | None] = mapped_column(String(60), nullable=True)  # the stock invoice (stock only)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="recorded")  # recorded | verified | rejected
+    recorded_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    verified_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reject_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    refund_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refund_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class SalesArmyMessage(SalesBase):
+    """Each automatic message of the programme, once per application and event. A retry never sends it twice."""
+
+    __tablename__ = "sales_army_message"
+    __table_args__ = (UniqueConstraint("lead_id", "event", name="uq_army_message_lead_event"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("sales_lead.id", ondelete="CASCADE"), nullable=False, index=True)
+    event: Mapped[str] = mapped_column(String(20), nullable=False)  # receipt | briefing
+    channel: Mapped[str] = mapped_column(String(20), nullable=False, default="whatsapp")
+    status: Mapped[str] = mapped_column(String(12), nullable=False)  # sent | failed | skipped
+    detail: Mapped[str | None] = mapped_column(String(300), nullable=True)  # why it was skipped or failed
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class SalesOtp(SalesBase):
+    """A one-time code sent to a mobile before a public form is accepted. Only a hash of the code is kept."""
+
+    __tablename__ = "sales_otp"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SalesLeadActivity(SalesBase):

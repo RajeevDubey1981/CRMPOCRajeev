@@ -63,6 +63,7 @@ import PartnerRegistrationPublic from "./pages/partners/PartnerRegistrationPubli
 import PartnerAgreementSign from "./pages/partners/PartnerAgreementSign.jsx";
 import LeadInterestForm from "./pages/public/LeadInterestForm.jsx";
 import EmailConfirm from "./pages/public/EmailConfirm.jsx";
+import ArmyStoreApply from "./pages/public/ArmyStoreApply.jsx";
 import WhatsAppInbox from "./pages/whatsapp/WhatsAppInbox.jsx";
 import WhatsAppKnowledge from "./pages/whatsapp/WhatsAppKnowledge.jsx";
 import WebOrders from "./pages/web-orders/WebOrders.jsx";
@@ -193,6 +194,7 @@ export default function App() {
       <Route path="/partner-agreement/:token" element={<PartnerAgreementSign />} />
       <Route path="/services/public-upload/:token" element={<ServiceDocumentUploadPublic />} />
       <Route path="/interest/:token" element={<LeadInterestForm />} />
+      <Route path="/army-store/:code" element={<ArmyStoreApply />} />
       <Route path="/email" element={<EmailConfirm />} />
       <Route
         element={

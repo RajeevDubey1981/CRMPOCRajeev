@@ -13,6 +13,7 @@ from app.marketing.router import router as marketing_router
 from app.parts.router import router as parts_router
 from app.sales.router import router as sales_router
 from app.sales.router_ext import router as sales_ext_router
+from app.sales.veteran import admin as veteran_admin_router, public as veteran_public_router
 from app.routers import site_api, installation_returns
 
 from app.services.installation_return_guard import guard_installation_returns
@@ -86,6 +87,8 @@ app.include_router(field_photos.router)
 app.include_router(account_ledger.router)
 app.include_router(queries.router)
 app.include_router(sales_router)
+app.include_router(veteran_admin_router)
+app.include_router(veteran_public_router)
 app.include_router(sales_ext_router)
 app.include_router(marketing_router)
 app.include_router(parts_router)

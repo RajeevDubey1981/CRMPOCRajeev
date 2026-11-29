@@ -5,6 +5,7 @@ import { salesApi } from "../../api/sales.js";
 import Modal from "../../components/Modal.jsx";
 import { CallModal, DisposeModal, Footer, GiveModal, PriorityModal, SendBackModal, StageModal } from "./LeadModals.jsx";
 import { waLink } from "./MyDay.jsx";
+import ArmyStoreCard from "./ArmyStoreCard.jsx";
 import {
   AttendedChip, FirstCallChip, HEAT, HeatChip, Icon, Notice, TYPE_COLOR, burst, PRIORITY, PageTitle, PriorityChip, QUOTE_TONE, STAGES, SalesTabs, StatusChip, TypeChip, btn, errText,
   fieldClass, fmtDate, fmtDateTime, useAsync, useSales, valueText,
@@ -165,7 +166,7 @@ function WorkflowPanel({ lead, can, busy, quick, moveTo, logCall }) {
 export default function LeadDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { has } = useSales();
+  const { has, status: salesStatus } = useSales();
   const { data: lead, loading, error, reload } = useAsync(() => salesApi.lead(id), [id]);
   const team = useAsync(() => (has("give") ? salesApi.team() : Promise.resolve([])), [has("give")]);
   const [modal, setModal] = useState("");
@@ -207,6 +208,7 @@ export default function LeadDetail() {
         </div>
         <WorkflowPanel lead={lead} can={c} busy={busy} quick={(outcome, ok) => run(() => salesApi.call(lead.id, { outcome, note: "" }), ok)} moveTo={(key, label) => setStageTo({ key, label })} logCall={() => setModal("call")} />
       </section>
+      {lead.application && <ArmyStoreCard lead={lead} isApprover={Boolean(salesStatus?.is_admin || has("approve_disp"))} perms={{ finance: Boolean(salesStatus?.is_admin || has("army_finance")), ops: Boolean(salesStatus?.is_admin || has("army_ops")), convert: Boolean(salesStatus?.is_admin || has("army_convert")) }} reload={reload} />}
       <div className="grid gap-3 lg:grid-cols-2">
         <section style={{ "--i": 1 }} className="s-rise rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h3 className="mb-2 text-sm font-semibold text-slate-800">The lead</h3>

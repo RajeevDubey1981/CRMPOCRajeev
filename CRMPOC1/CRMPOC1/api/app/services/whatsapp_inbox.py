@@ -170,6 +170,7 @@ def handle_webhook(db: Session, raw: bytes) -> None:
         event.processed = True
         db.commit()
         for conv_id, msg_id in new:
+            _army_store(db, conv_id, msg_id)
             _auto_reply(conv_id, msg_id)
     except Exception as exc:  # noqa: BLE001
         db.rollback()
@@ -177,6 +178,16 @@ def handle_webhook(db: Session, raw: bytes) -> None:
         event.error = str(exc)[:500]
         db.commit()
         logger.exception("whatsapp webhook processing failed")
+
+
+def _army_store(db: Session, conv_id: int, msg_id: int) -> None:
+    """A message about the INDcool Army Store / Veteran Udyam Programme goes into Sales. Never breaks the webhook."""
+    try:
+        from app.sales import army_messages
+
+        army_messages.handle_inbound(db, conv_id, msg_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("army store handling failed")
 
 
 def _auto_reply(conv_id: int, msg_id: int) -> None:

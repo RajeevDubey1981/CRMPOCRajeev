@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import ArmyStorePage from "./ArmyStorePage.jsx";
 import CalendarPage from "./CalendarPage.jsx";
 import ExportDesk from "./ExportDesk.jsx";
 import LeadDetail from "./LeadDetail.jsx";
@@ -41,6 +42,7 @@ export default function SalesRoutes() {
         <Route path="ticks" element={<Gate admin><TicksPage /></Gate>} />
         <Route path="dashboard" element={<Gate any={["my_dash", "team_dash", "co_dash"]}><SalesDashboard /></Gate>} />
         <Route path="log" element={<Gate tick="reglog"><SalesLog /></Gate>} />
+        <Route path="army-store" element={<Gate any={["see_all", "connect", "approve_disp"]}><ArmyStorePage /></Gate>} />
         <Route path="sources" element={<Gate tick="connect"><SourcesPage /></Gate>} />
         <Route path="types" element={<Gate admin><TypesPage /></Gate>} />
         <Route path="company" element={<Gate admin><SalesCompanySettings /></Gate>} />

@@ -280,6 +280,7 @@ export function SalesTabs() {
     ...(m.team ? [["/sales/team", "Team and profiles"]] : []),
     ...(m.ticks ? [["/sales/ticks", "Access ticks"]] : []),
     ...(dash ? [["/sales/dashboard", "Dashboard"]] : []),
+    ...((status?.ticks || []).includes("see_all") || (status?.ticks || []).includes("connect") || status?.is_admin ? [["/sales/army-store", "Army Store"]] : []),
     ...((status?.ticks || []).includes("connect") ? [["/sales/sources", "Connections"]] : []),
     ...((status?.ticks || []).includes("reglog") ? [["/sales/log", "Registered-first log"]] : []),
     ...(m.ticks ? [["/sales/types", "Lead types"]] : []),

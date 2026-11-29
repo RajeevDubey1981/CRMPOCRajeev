@@ -1,3 +1,4 @@
+import { StageChip } from "./ArmyStoreCard.jsx";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -18,7 +19,7 @@ const KPIS = [
 export default function LeadList() {
   const { has, status } = useSales();
   const [params, setParams] = useSearchParams();
-  const f = { q: params.get("q") || "", status: params.get("status") || "open", type: params.get("type") || "", heat: params.get("heat") || "", priority: params.get("priority") || "", owner: params.get("owner") || "", kpi: params.get("kpi") || "", sort: params.get("sort") || "pri", from: params.get("from") || "", to: params.get("to") || "", csd_tier: params.get("csd_tier") || "" };
+  const f = { q: params.get("q") || "", status: params.get("status") || "open", type: params.get("type") || "", heat: params.get("heat") || "", priority: params.get("priority") || "", owner: params.get("owner") || "", kpi: params.get("kpi") || "", sort: params.get("sort") || "pri", from: params.get("from") || "", to: params.get("to") || "", csd_tier: params.get("csd_tier") || "", campaign: params.get("campaign") || "", stage: params.get("stage") || "" };
   const setF = (patch) => {
     const next = { ...f, ...patch };
     const p = {};
@@ -27,7 +28,7 @@ export default function LeadList() {
   };
   const [search, setSearch] = useState(f.q);
   useEffect(() => { const t = setTimeout(() => { if (search !== f.q) setF({ q: search }); }, 300); return () => clearTimeout(t); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data, loading, error, reload } = useAsync(() => salesApi.leads({ q: f.q, status: f.status === "all" ? "" : f.status, lead_type: f.type, heat: f.heat, priority: f.priority, owner: f.owner, kpi: f.kpi, csd_tier: f.csd_tier, sort: f.sort, date_from: f.from || undefined, date_to: f.to || undefined, limit: 300 }), [f.q, f.status, f.type, f.heat, f.priority, f.owner, f.kpi, f.csd_tier, f.sort, f.from, f.to]);
+  const { data, loading, error, reload } = useAsync(() => salesApi.leads({ q: f.q, status: f.status === "all" ? "" : f.status, lead_type: f.type, heat: f.heat, priority: f.priority, owner: f.owner, kpi: f.kpi, csd_tier: f.csd_tier, campaign: f.campaign || undefined, stage: f.stage || undefined, sort: f.sort, date_from: f.from || undefined, date_to: f.to || undefined, limit: 300 }), [f.q, f.status, f.type, f.heat, f.priority, f.owner, f.kpi, f.csd_tier, f.campaign, f.stage, f.sort, f.from, f.to]);
   const team = useAsync(() => (has("give") ? salesApi.team() : Promise.resolve([])), [has("give")]);
   const [adding, setAdding] = useState(false);
   const [giving, setGiving] = useState(null);
@@ -79,12 +80,13 @@ export default function LeadList() {
             <option value="unset">Unset — needs a look</option>
           </select>
         )}
+        <select className={`${fieldClass} !w-auto`} value={f.campaign} onChange={(e) => setF({ campaign: e.target.value, stage: "" })}><option value="">All campaigns</option><option value="veteran_udyam">Army Store (Veteran Udyam)</option></select>
         <select className={`${fieldClass} !w-auto`} value={f.heat} onChange={(e) => setF({ heat: e.target.value })}><option value="">Hot, warm, cold</option><option value="hot">Hot only</option><option value="warm">Warm only</option><option value="cold">Cold only</option></select>
         <select className={`${fieldClass} !w-auto`} value={f.priority} onChange={(e) => setF({ priority: e.target.value })}><option value="">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
         {has("see_all") && <select className={`${fieldClass} !w-auto`} value={f.owner} onChange={(e) => setF({ owner: e.target.value })}><option value="">All owners</option><option value="none">Not given yet</option>{people.map((p) => <option key={p.crm_user_id} value={p.crm_user_id}>{p.name}</option>)}</select>}
         <select className={`${fieldClass} !w-auto`} value={f.sort} onChange={(e) => setF({ sort: e.target.value })}><option value="pri">Priority first, then heat</option><option value="heat">Hottest first</option><option value="new">Newest first</option></select>
         <DateRangeFilter from={f.from} to={f.to} onChange={(from, to) => setF({ from, to })} />
-        {(f.kpi || f.q || f.type || f.csd_tier || f.heat || f.priority || f.owner || f.from || f.to || f.status !== "open") && <button type="button" className={btn.plain} onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>Clear</button>}
+        {(f.kpi || f.q || f.type || f.csd_tier || f.campaign || f.stage || f.heat || f.priority || f.owner || f.from || f.to || f.status !== "open") && <button type="button" className={btn.plain} onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>Clear</button>}
       </div>
       <DateRangeTag from={f.from} to={f.to} onClear={() => setF({ from: "", to: "" })} count={data?.items?.length} />
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -101,9 +103,16 @@ export default function LeadList() {
                       <Icon name="bell" size={10} /> Replied to campaign
                     </div>
                   )}
+                  {l.application && (
+                    <div className="mb-1 flex flex-wrap items-center gap-1">
+                      <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Army Store</span>
+                      <StageChip stage={l.application.stage} />
+                      {l.application.territory_review && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Check territory</span>}
+                    </div>
+                  )}
                   <div><Link to={`/sales/leads/${l.id}`} className="font-semibold text-indcool-navy hover:underline">{l.name}</Link></div>
                   <div className="text-xs text-slate-500">{l.phone}</div>
-                  <div className="text-[11px] text-slate-400">{l.lead_no}</div>
+                  <div className="text-[11px] text-slate-400">{l.application?.ref ? `${l.application.ref} · ` : ""}{l.lead_no}</div>
                   {l.campaign_reply_at && <div className="mt-0.5 text-[11px] font-medium text-amber-700">{l.campaign_reply_text}</div>}
                 </td>
                 <td className="px-3 py-2"><TypeChip lead={l} /></td>
