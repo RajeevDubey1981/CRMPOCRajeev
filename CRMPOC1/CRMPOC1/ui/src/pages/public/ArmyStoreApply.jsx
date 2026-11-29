@@ -54,7 +54,7 @@ function Patron() {
     <aside className="vu-rise mb-4 flex items-center gap-4 rounded-3xl border border-[#2a4a96]/20 bg-white p-4 shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)] lg:sticky lg:top-6 lg:order-2 lg:mb-0 lg:block lg:p-5 lg:text-center">
       <img src={patron} alt={PATRON_NAME} className="h-20 w-20 shrink-0 rounded-2xl object-cover object-top lg:mx-auto lg:h-72 lg:w-full" />
       <div>
-        <div className="text-[11px] font-bold uppercase tracking-[.18em] text-[#2f50a0] lg:mt-4">Initiated by</div>
+        <div className="text-[11px] font-bold uppercase tracking-[.18em] text-[#2f50a0] lg:mt-4">A Veteran Welfare &amp; Empowerment Initiative by</div>
         <div className="mt-1 text-[17px] font-extrabold leading-snug text-[#2a4a96] lg:text-xl">{PATRON_NAME}</div>
         <p className="mt-3 hidden border-t border-[#2a4a96]/15 pt-3 text-[13px] leading-relaxed text-[#3a4f8a] lg:block">
           The INDcool Veteran Udyam Programme: an INDcool Army Store franchise opportunity for ex-servicemen and the armed forces.
@@ -215,7 +215,7 @@ export default function ArmyStoreApply() {
           <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-blue-100 sm:text-xs">{o.campaign}</span>
           <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-white">Made in India</span>
         </div>
-        <div className="border-t border-white/20 px-4 py-1.5 text-center text-[12px] font-semibold tracking-wide text-blue-50">Initiated by {PATRON_NAME}</div>
+        <div className="border-t border-white/20 px-4 py-1.5 text-center text-[12px] font-semibold tracking-wide text-blue-50">A Veteran Welfare &amp; Empowerment Initiative by {PATRON_NAME}</div>
       </header>
 
       <main className="relative mx-auto max-w-5xl px-3 pb-28 pt-5 sm:px-4 sm:pt-8">
@@ -236,7 +236,7 @@ export default function ArmyStoreApply() {
                   Your INDcool Army Store application has been received. Reference <b>{done}</b>. Our team will review it and contact you through your selected channel.
                 </p>
                 <img src={logo} alt="INDcool, Made in India Made for Indians" className="mx-auto mt-6 h-16 w-auto opacity-90 mix-blend-multiply" />
-                <p className="mt-2 text-[13px] font-semibold text-[#2f50a0]">Initiated by {PATRON_NAME}</p>
+                <p className="mt-2 text-[13px] font-semibold text-[#2f50a0]">A Veteran Welfare &amp; Empowerment Initiative by {PATRON_NAME}</p>
                 <button type="button" onClick={another} className="vu-ghost mt-6 rounded-full border-2 border-[#2f50a0] px-7 text-sm font-bold text-[#2f50a0] hover:bg-[#eef2fb]">Submit another application</button>
               </div>
             ) : (
