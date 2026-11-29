@@ -219,8 +219,8 @@ export default function ArmyStoreApply() {
       </header>
 
       <main className="relative mx-auto max-w-5xl px-3 pb-28 pt-5 sm:px-4 sm:pt-8">
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6">
-        <Patron />
+        <div className={done ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6"}>
+        {!done && <Patron />}
         <div className="vu-rise relative overflow-hidden rounded-3xl lg:order-1 border border-[#2a4a96]/20 bg-white shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)]">
           {done && <Confetti />}
           <div className="p-5 sm:p-8">
@@ -235,8 +235,12 @@ export default function ArmyStoreApply() {
                 <p className="vu-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-[#3a4f8a]" style={{ animationDelay: ".25s" }}>
                   Your INDcool Army Store application has been received. Reference <b>{done}</b>. Our team will review it and contact you through your selected channel.
                 </p>
-                <img src={logo} alt="INDcool, Made in India Made for Indians" className="mx-auto mt-6 h-16 w-auto opacity-90 mix-blend-multiply" />
-                <p className="mt-2 text-[13px] font-semibold text-[#2f50a0]">A Veteran Welfare &amp; Empowerment Initiative by {PATRON_NAME}</p>
+                <div className="vu-rise mx-auto mt-8 max-w-sm rounded-3xl border border-[#2a4a96]/20 bg-white p-4 shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)]" style={{ animationDelay: ".35s" }}>
+                  <img src={patron} alt={PATRON_NAME} className="mx-auto h-72 w-full rounded-2xl object-cover object-top sm:h-80" />
+                  <div className="mt-4 text-[11px] font-bold uppercase tracking-[.18em] text-[#2f50a0]">A Veteran Welfare &amp; Empowerment Initiative by</div>
+                  <div className="mt-1 text-2xl font-extrabold leading-snug text-[#2a4a96]">{PATRON_NAME}</div>
+                </div>
+                <img src={logo} alt="INDcool, Made in India Made for Indians" className="mx-auto mt-7 h-16 w-auto opacity-90 mix-blend-multiply" />
                 <button type="button" onClick={another} className="vu-ghost mt-6 rounded-full border-2 border-[#2f50a0] px-7 text-sm font-bold text-[#2f50a0] hover:bg-[#eef2fb]">Submit another application</button>
               </div>
             ) : (

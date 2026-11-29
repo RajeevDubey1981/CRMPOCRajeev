@@ -86,6 +86,11 @@ select{appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='
 .conf{position:absolute;top:0;left:0;right:0;height:160px;overflow:hidden;pointer-events:none}
 .conf i{position:absolute;top:0;width:9px;height:14px;border-radius:2px;animation:conf 2.2s ease-in infinite}
 .hide{display:none!important}
+.wrap.solo{display:block!important}
+.bigp{max-width:384px;margin:32px auto 0;border:1px solid rgba(42,74,150,.22);border-radius:26px;box-shadow:0 12px 40px -18px rgba(42,74,150,.35);padding:16px;animation:rise .6s .35s cubic-bezier(.2,.7,.2,1) both}
+.bigp img{display:block;width:100%;height:300px;border-radius:16px;object-fit:cover;object-position:top}
+.bigp .pl{margin-top:16px;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--navy-t)}
+.bigp .pn{margin-top:4px;font-size:24px;font-weight:800;line-height:1.25;color:var(--navy)}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes slide{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
 @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
@@ -182,8 +187,8 @@ select{appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='
     <h2>Application received</h2>
     <div class="ref" id="ref"></div>
     <p>Your INDcool Army Store application has been received. Reference <b id="ref2"></b>. Our team will review it and contact you through your selected channel.</p>
-    <img class="logo" src="indcool-logo.jpg" alt="INDcool" style="margin-top:22px;height:60px">
-    <p style="margin:8px 0 0;font-size:13px;font-weight:700;color:#2f50a0">A Veteran Welfare &amp; Empowerment Initiative by Major General Ramesh Chandra Padhi (Retd.)</p>
+    <div class="bigp"><img src="maj-gen-padhi.jpg" alt="Major General Ramesh Chandra Padhi (Retd.)"><div class="pl">A Veteran Welfare &amp; Empowerment Initiative by</div><div class="pn">Major General Ramesh Chandra Padhi (Retd.)</div></div>
+    <img class="logo" src="indcool-logo.jpg" alt="INDcool" style="margin-top:26px;height:60px">
     <div><button type="button" class="ghost" id="another" style="margin-top:22px">Submit another application</button></div>
   </div>
 </div>
@@ -301,7 +306,7 @@ select{appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='
       want_callback: $("cb").checked, want_whatsapp: $("wa").checked, privacy_ok: $("priv").checked, website: $("website").value
     }).then(function (d) {
       $("ref").textContent = d.reference; $("ref2").textContent = d.reference;
-      show("f", false); show("done", true); confetti(); window.scrollTo({ top: 0, behavior: "smooth" });
+      show("f", false); show("done", true); document.querySelector(".wrap").classList.add("solo"); document.querySelector(".patron").classList.add("hide"); confetti(); window.scrollTo({ top: 0, behavior: "smooth" });
     }).catch(function (e) { problem(msg(e)); }).then(function () { btn.disabled = false; btn.textContent = step < 2 ? "Continue" : "Submit application"; });
   }
   function confetti() {
@@ -312,7 +317,7 @@ select{appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='
     key = newKey(); token = ""; tokenPhone = ""; ["name", "pin", "biz", "email", "idnum", "otp"].forEach(function (i) { $(i).value = ""; });
     $("mobile").value = "+91 "; $("mobile").disabled = false; $("priv").checked = false;
     show("vbadge", false); show("sendotp", true); $("sendotp").disabled = false; $("sendotp").textContent = "Send OTP on WhatsApp"; show("otprow", false); show("otpmsg", false); show("otptest", false);
-    show("done", false); show("f", true); go(0);
+    show("done", false); document.querySelector(".wrap").classList.remove("solo"); document.querySelector(".patron").classList.remove("hide"); show("f", true); go(0);
   });
 })();
 </script>
