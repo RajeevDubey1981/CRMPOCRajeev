@@ -181,7 +181,7 @@ def handle_webhook(db: Session, raw: bytes) -> None:
 
 
 def _army_store(db: Session, conv_id: int, msg_id: int) -> None:
-    """A message about the INDcool Army Store / Veteran Udyam Programme goes into Sales. Never breaks the webhook."""
+    """A message about the Army Appliance Store / Veteran Udyam Programme goes into Sales. Never breaks the webhook."""
     try:
         from app.sales import army_messages
 

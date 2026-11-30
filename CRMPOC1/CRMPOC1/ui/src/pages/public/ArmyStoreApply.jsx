@@ -7,7 +7,7 @@ import patron from "../../assets/maj-gen-padhi.jpg";
 import { INDIAN_STATES } from "../../constants/indianStates.js";
 import { districtsOf } from "../../constants/indianDistricts.js";
 
-// Public page behind one board's or association's link: "Apply for an INDcool Army Store" (INDcool Veteran Udyam Programme).
+// Public page behind one board's or association's link: "Apply for an Army Appliance Store" (INDcool Veteran Udyam Programme).
 // Built for a phone first: three short steps, big tap targets, 16px fields (no zoom on iPhone), a sticky action bar.
 // The link code decides the source and the district on the server.
 
@@ -57,7 +57,7 @@ function Patron() {
         <div className="text-[11px] font-bold uppercase tracking-[.18em] text-[#2f50a0] lg:mt-4">A Veteran Welfare &amp; Empowerment Initiative by</div>
         <div className="mt-1 text-[17px] font-extrabold leading-snug text-[#2a4a96] lg:text-xl">{PATRON_NAME}</div>
         <p className="mt-3 hidden border-t border-[#2a4a96]/15 pt-3 text-[13px] leading-relaxed text-[#3a4f8a] lg:block">
-          The INDcool Veteran Udyam Programme: an INDcool Army Store franchise opportunity for ex-servicemen and the armed forces.
+          The INDcool Veteran Udyam Programme: an Army Appliance Store franchise opportunity for ex-servicemen and the armed forces.
         </p>
       </div>
     </aside>
@@ -233,7 +233,7 @@ export default function ArmyStoreApply() {
                 <h1 className="vu-rise mt-5 text-2xl font-extrabold text-[#2f50a0] sm:text-3xl">Application received</h1>
                 <div className="vu-rise mt-3 inline-block rounded-full bg-[#eef2fb] px-5 py-2 font-mono text-base font-bold tracking-wider text-[#2f50a0]" style={{ animationDelay: ".15s" }}>{done}</div>
                 <p className="vu-rise mx-auto mt-4 max-w-md text-[15px] leading-relaxed text-[#3a4f8a]" style={{ animationDelay: ".25s" }}>
-                  Your INDcool Army Store application has been received. Reference <b>{done}</b>. Our team will review it and contact you through your selected channel.
+                  Your Army Appliance Store application has been received. Reference <b>{done}</b>. Our team will review it and contact you through your selected channel.
                 </p>
                 <div className="vu-rise mx-auto mt-8 max-w-sm rounded-3xl border border-[#2a4a96]/20 bg-white p-4 shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)]" style={{ animationDelay: ".35s" }}>
                   <img src={patron} alt={PATRON_NAME} className="mx-auto h-72 w-full rounded-2xl object-cover object-top sm:h-80" />
@@ -249,12 +249,12 @@ export default function ArmyStoreApply() {
                 <div className="flex flex-col-reverse items-center gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="text-center sm:text-left">
                     <div className="text-[11px] font-bold uppercase tracking-[.2em] text-[#2f50a0]">{o.campaign}</div>
-                    <h1 className="mt-1 text-[26px] font-extrabold leading-tight text-[#2a4a96] sm:text-3xl">Apply for an INDcool Army Store</h1>
+                    <h1 className="mt-1 text-[26px] font-extrabold leading-tight text-[#2a4a96] sm:text-3xl">Apply for an Army Appliance Store</h1>
                   </div>
                   <img src={logo} alt="INDcool, Made in India Made for Indians" className="vu-logo h-16 w-auto shrink-0 mix-blend-multiply sm:h-[76px]" />
                 </div>
                 <p className="mt-3 text-center text-[15px] leading-relaxed text-[#3a4f8a] sm:text-left">
-                  Open to applicants across India. Open an INDcool Army Store, an INDcool franchise outlet exclusively for ex-servicemen, serving personnel of the Army, Navy, Air Force, police, BSF and other paramilitary forces, and their families. Applications are free. Shortlisted candidates receive the proposed territory, investment and commercial terms in writing.
+                  Open to applicants across India. Open an Army Appliance Store, an INDcool franchise outlet exclusively for ex-servicemen, serving personnel of the Army, Navy, Air Force, police, BSF and other paramilitary forces, and their families. Applications are free. Shortlisted candidates receive the proposed territory, investment and commercial terms in writing.
                 </p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
                   {["Free to apply", "All India", "Terms in writing"].map((t) => <span key={t} className="rounded-full bg-[#eef2fb] px-3 py-1 text-xs font-semibold text-[#2f50a0]">{t}</span>)}

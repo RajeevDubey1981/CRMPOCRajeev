@@ -153,7 +153,7 @@ class SalesLead(SalesBase, Stamped):
     order_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # ---- campaign applications (INDcool Veteran Udyam Programme: an application for an INDcool Army Store) ----
+    # ---- campaign applications (INDcool Veteran Udyam Programme: an application for an Army Appliance Store) ----
     campaign: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
     application_ref: Mapped[str | None] = mapped_column(String(30), unique=True, nullable=True)
     application_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # the form's one-time key, so a retry makes nothing new
@@ -201,7 +201,7 @@ class SalesCampaignLink(SalesBase, Stamped):
 
 
 class SalesArmyPayment(SalesBase):
-    """Money for an INDcool Army Store: the refundable security and the opening stock are recorded apart, each with its own
+    """Money for an Army Appliance Store: the refundable security and the opening stock are recorded apart, each with its own
     receipt, and each verified by Finance (never by the person who recorded it)."""
 
     __tablename__ = "sales_army_payment"

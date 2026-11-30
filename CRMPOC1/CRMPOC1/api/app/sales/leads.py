@@ -47,7 +47,7 @@ SETTING_DEFAULTS = {
     "company_address": "OC528, Gaur City, Greater Noida West, Uttar Pradesh", "company_gstin": "09AAHCI6192D1ZE",
     "bank_name": "HDFC Bank", "bank_account_name": "INDCOOL ELECTRICALS PVT. LTD", "bank_account_no": "99909891572565",
     "bank_ifsc": "HDFC0006490", "bank_branch": "Kasna, Greater Noida",
-    "army_security_amount": "200000", "army_stock_amount": "800000",  # INDcool Army Store: refundable security, opening stock (rupees); change in Sales > Army Store
+    "army_security_amount": "200000", "army_stock_amount": "800000",  # Army Appliance Store: refundable security, opening stock (rupees); change in Sales > Army Store
     "auto_assign_new": "0",  # 1 = a new lead is given by the rules at once; 0 = it waits for the Sales manager to give it
 }
 

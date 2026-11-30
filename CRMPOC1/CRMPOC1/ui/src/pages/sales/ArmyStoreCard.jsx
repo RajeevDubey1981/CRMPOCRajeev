@@ -41,7 +41,7 @@ export default function ArmyStoreCard({ lead, isApprover, perms = {}, reload }) 
   return (
     <section className="mt-3 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-slate-800">INDcool Army Store application</h3>
+        <h3 className="text-sm font-semibold text-slate-800">Army Appliance Store application</h3>
         <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">{a.ref}</span>
         <StageChip stage={a.stage} />
         <span className="text-xs text-slate-500">INDcool Veteran Udyam Programme</span>

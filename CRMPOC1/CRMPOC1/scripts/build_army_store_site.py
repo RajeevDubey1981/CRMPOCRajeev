@@ -1,4 +1,4 @@
-"""Builds the INDcool Army Store application page that is shown on the INDcool website (www.indcool.in/army-store/),
+"""Builds the Army Appliance Store application page that is shown on the INDcool website (www.indcool.in/army-store/),
 and optionally uploads it to the website server.
 
 The page is plain HTML. It looks and works like the CRM's own page, but its address is the website's, and every answer it

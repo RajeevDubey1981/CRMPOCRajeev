@@ -160,7 +160,7 @@ TICK_GROUPS = (
         ("approve_disp", "Approve or reopen a disposal", False),
         ("delete", "Delete a lead", False),
     )),
-    ("INDcool Army Store", (
+    ("Army Appliance Store", (
         ("army_finance", "Army Store: verify the security and stock payments, and refund the security", False),
         ("army_ops", "Army Store: confirm the opening stock is ready", False),
         ("army_convert", "Army Store: make or link the Dealer Master record when an outlet goes live", False),

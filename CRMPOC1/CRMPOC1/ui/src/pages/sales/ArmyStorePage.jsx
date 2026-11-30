@@ -56,7 +56,7 @@ export default function ArmyStorePage() {
       <SalesTabs />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold text-slate-800">INDcool Army Store</h1>
+          <h1 className="text-lg font-semibold text-slate-800">Army Appliance Store</h1>
           <p className="text-xs text-slate-500">INDcool Veteran Udyam Programme, a Veteran Welfare & Empowerment Initiative by Major General Ramesh Chandra Padhi (Retd.). Applications from ex-servicemen and serving personnel across India.</p>
         </div>
         <Link to="/sales/leads?campaign=veteran_udyam&status=all" className={btn.primary}>Open the applications</Link>

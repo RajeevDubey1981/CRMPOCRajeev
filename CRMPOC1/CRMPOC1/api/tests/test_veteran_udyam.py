@@ -296,7 +296,7 @@ class VeteranUdyamTests(SalesTestBase):
         rows = self.db.query(PartnerRegistration).all()
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0].partner_type, "CSD Dealer")
-        self.assertIn("Army Store", rows[0].name)
+        self.assertIn("Army Appliance Store", rows[0].name)
 
     def test_conversion_needs_the_outlet_live_and_an_email(self):
         lid, _ = self._at_agreement(email=None)
@@ -313,7 +313,7 @@ class VeteranUdyamTests(SalesTestBase):
         self.db.expire_all()
         row = self.db.query(PartnerRegistration).one()
         self.assertEqual(row.partner_type, "Gem Partner")
-        self.assertIn("Army Store", row.admin_remark)
+        self.assertIn("Army Appliance Store", row.admin_remark)
 
     # ---------------- WhatsApp ----------------
     def _wa_on(self, sent):
@@ -391,7 +391,7 @@ class VeteranUdyamTests(SalesTestBase):
 
     def test_whatsapp_enquiry_becomes_an_application_the_form_then_completes(self):
         code = self.link()
-        self._inbound("919822200001", "I want to apply for the INDcool Veteran Udyam Programme (INDcool Army Store).", "Subedar Rao")
+        self._inbound("919822200001", "I want to apply for the INDcool Veteran Udyam Programme (Army Appliance Store).", "Subedar Rao")
         enq = self.sdb.query(SalesLead).filter_by(campaign="veteran_udyam").one()
         self.assertEqual(enq.source, "WhatsApp")
         self.assertEqual(enq.lead_type, "csd")
@@ -412,7 +412,7 @@ class VeteranUdyamTests(SalesTestBase):
         texts = [a.text for a in self.sdb.query(SalesLeadActivity).filter_by(lead_id=lead.id)]
         self.assertTrue(any("wrote on WhatsApp" in t for t in texts))
         # a buyer writing from the customer QR becomes an ordinary CSD lead, not an application
-        self._inbound("919733300003", "I want to buy from the INDcool Army Store.", "Buyer")
+        self._inbound("919733300003", "I want to buy from the Army Appliance Store.", "Buyer")
         buyer = self.sdb.query(SalesLead).filter_by(phone="9733300003").one()
         self.assertEqual((buyer.lead_type, buyer.csd_tier, buyer.source), ("csd", "end", "Army Store customer QR"))
         self.assertIsNone(buyer.campaign)

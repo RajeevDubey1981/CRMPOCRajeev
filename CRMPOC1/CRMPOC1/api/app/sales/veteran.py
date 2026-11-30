@@ -1,4 +1,4 @@
-"""INDcool Veteran Udyam Programme: applications for an INDcool Army Store.
+"""INDcool Veteran Udyam Programme: applications for an Army Appliance Store.
 
 A public, no-login form posts here. Each board or association gets its own link code (SalesCampaignLink), so the
 source and district are decided on the server and never taken from the address. An application is a Sales lead of
@@ -97,7 +97,7 @@ def _wa_url(text: str) -> str | None:
 def options():
     return {
         "campaign": CAMPAIGN_NAME, "categories": CATEGORIES, "premises": PREMISES, "investment": INVESTMENT, "id_types": ID_TYPES,
-        "consent_version": CONSENT_VERSION, "whatsapp_url": _wa_url("I want to apply for the INDcool Veteran Udyam Programme (INDcool Army Store)."),
+        "consent_version": CONSENT_VERSION, "whatsapp_url": _wa_url("I want to apply for the INDcool Veteran Udyam Programme (Army Appliance Store)."),
     }
 
 
@@ -287,12 +287,12 @@ def apply(code: str, body: ApplyIn, request: Request, sdb: Session = Depends(get
         lead = enquiry
         lead.name, lead.email, lead.state, lead.district, lead.pincode = name, email, _clean(body.state, 100), _clean(body.district, 100), pin
         lead.place = _clean(body.locality, 150) or None
-        lead.item, lead.details, lead.message = "INDcool Army Store application", details, details
+        lead.item, lead.details, lead.message = "Army Appliance Store application", details, details
         if not lead.owner_user_id:
             lead.owner_user_id = link.owner_user_id or link.fallback_user_id
     else:
         lead, _made = L.create_lead(main_db, sdb, {
-            "name": name, "phone": phone, "email": email, "item": "INDcool Army Store application", "place": _clean(body.locality, 150) or None,
+            "name": name, "phone": phone, "email": email, "item": "Army Appliance Store application", "place": _clean(body.locality, 150) or None,
             "state": _clean(body.state, 100), "district": _clean(body.district, 100), "pincode": pin, "country": "India",
             "source": link.source, "channel": "web", "lead_type": "csd", "csd_tier": "retailer", "details": details, "message": details,
             "owner_user_id": link.owner_user_id or link.fallback_user_id, "allow_duplicate": True,
@@ -316,7 +316,7 @@ def apply(code: str, body: ApplyIn, request: Request, sdb: Session = Depends(get
         lead.id_type = body.id_type
         lead.id_last4 = number[-4:]
         lead.id_sealed = secrets_box.seal({"number": number})
-    L.log(sdb, lead, "system", f"INDcool Army Store application {lead.application_ref} received through {link.label}. First task: {lead.follow_up_on:%d %b %Y}.")
+    L.log(sdb, lead, "system", f"Army Appliance Store application {lead.application_ref} received through {link.label}. First task: {lead.follow_up_on:%d %b %Y}.")
     army_messages.send_event(main_db, sdb, lead, "receipt", [name, lead.application_ref])
     sdb.commit()
     return {"ok": True, "reference": lead.application_ref}
@@ -728,7 +728,7 @@ def convert_to_dealer(lead_id: int, ctx: Ctx = Depends(get_ctx_dep), sdb: Sessio
         existing = main_db.scalar(select(PartnerRegistration).where(func.lower(PartnerRegistration.email) == lead.email.lower()))
     if existing is not None:
         # an existing dealer (for example a GeM partner) keeps its own classification; only a note is added
-        note = f"Also an INDcool Army Store ({lead.application_ref}, approval: {lead.approval_ref})."
+        note = f"Also an Army Appliance Store ({lead.application_ref}, approval: {lead.approval_ref})."
         existing.admin_remark = f"{existing.admin_remark}\n{note}".strip() if existing.admin_remark else note
         lead.dealer_registration_id, lead.dealer_registration_no = existing.id, existing.registration_no
         L.log(sdb, lead, "system", f"Linked to the existing Dealer Master record {existing.registration_no} ({existing.partner_type}). Its classification was not changed.", ctx.user)
@@ -737,12 +737,12 @@ def convert_to_dealer(lead_id: int, ctx: Ctx = Depends(get_ctx_dep), sdb: Sessio
         return {"registration_no": existing.registration_no, "created": False, "linked_existing": True, "partner_type": existing.partner_type}
     if not lead.email:
         raise HTTPException(422, "Add the applicant's email on the lead first. The Dealer Master record needs one.")
-    outlet = f"INDcool Army Store, {lead.district or lead.state or ''}".strip(", ")
+    outlet = f"Army Appliance Store, {lead.district or lead.state or ''}".strip(", ")
     row = PartnerRegistration(
         registration_no=PR.generate_registration_no(main_db), access_token=PR.generate_access_token(), partner_type="CSD Dealer",
         name=outlet, mobile=lead.phone, email=lead.email, contact_person_name=lead.name, city=lead.district, district=lead.district,
         state=lead.state, pincode=lead.pincode, firm_address=lead.place,
-        remarks=f"Made from INDcool Army Store application {lead.application_ref} (INDcool Veteran Udyam Programme). Written approval: {lead.approval_ref}. Stock: {lead.stock_ready_ref or '-'}.",
+        remarks=f"Made from Army Appliance Store application {lead.application_ref} (INDcool Veteran Udyam Programme). Written approval: {lead.approval_ref}. Stock: {lead.stock_ready_ref or '-'}.",
         created_by=ctx.user.id,
     )
     main_db.add(row)
@@ -762,7 +762,7 @@ class AmountsIn(BaseModel):
 @admin.get("/settings")
 def get_army_settings(ctx: Ctx = Depends(get_ctx_dep), sdb: Session = Depends(get_sales_db)):
     return {"security": float(_amount(sdb, "army_security_amount")), "stock": float(_amount(sdb, "army_stock_amount")),
-            "buyer_link": _wa_url("I want to buy from the INDcool Army Store."), "apply_link": _wa_url("I want to apply for the INDcool Veteran Udyam Programme (INDcool Army Store).")}
+            "buyer_link": _wa_url("I want to buy from the Army Appliance Store."), "apply_link": _wa_url("I want to apply for the INDcool Veteran Udyam Programme (Army Appliance Store).")}
 
 
 @admin.put("/settings")

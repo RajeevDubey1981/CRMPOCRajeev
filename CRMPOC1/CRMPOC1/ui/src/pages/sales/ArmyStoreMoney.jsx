@@ -8,7 +8,7 @@ const rupees = (n) => `Rs ${Number(n || 0).toLocaleString("en-IN")}`;
 const STATUS_CLS = { recorded: "bg-amber-100 text-amber-800", verified: "bg-emerald-100 text-emerald-800", rejected: "bg-rose-100 text-rose-800" };
 const EVENT = { receipt: "Application received", briefing: "Briefing booked" };
 
-// Money, stock and the Dealer Master record of one INDcool Army Store application.
+// Money, stock and the Dealer Master record of one Army Appliance Store application.
 export default function ArmyStoreMoney({ lead, perms, reload }) {
   const a = lead.application;
   const [m, setM] = useState(null);

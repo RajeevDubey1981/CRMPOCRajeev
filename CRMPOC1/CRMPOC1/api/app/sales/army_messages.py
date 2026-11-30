@@ -1,4 +1,4 @@
-"""INDcool Army Store: the programme's WhatsApp messages, and what happens when someone writes to us about it.
+"""Army Appliance Store: the programme's WhatsApp messages, and what happens when someone writes to us about it.
 
 Outgoing (receipt, briefing): sent only if the person agreed to WhatsApp updates, has not stopped messages, WhatsApp is on and a
 Meta-approved template is set. Otherwise nothing is sent, the reason is kept, and the lead gets a note to follow up by call.
@@ -22,8 +22,8 @@ from app.sales.models import SalesArmyMessage, SalesCampaignLink, SalesLead
 logger = logging.getLogger(__name__)
 
 CAMPAIGN = "veteran_udyam"
-APPLY_WORDS = re.compile(r"veteran\s+udyam|army\s+store.*(apply|franchise|dealer|open)|(apply|franchise|dealer|open).*army\s+store", re.I)
-BUY_WORDS = re.compile(r"army\s+store.*(buy|customer|purchase|price|canteen)|(buy|purchase).*army\s+store", re.I)
+APPLY_WORDS = re.compile(r"veteran\s+udyam|army\s+(?:appliance\s+)?store.*(apply|franchise|dealer|open)|(apply|franchise|dealer|open).*army\s+(?:appliance\s+)?store", re.I)
+BUY_WORDS = re.compile(r"army\s+(?:appliance\s+)?store.*(buy|customer|purchase|price|canteen)|(buy|purchase).*army\s+(?:appliance\s+)?store", re.I)
 TEMPLATES = {"receipt": "wa_army_receipt_template", "briefing": "wa_army_briefing_template"}
 
 
@@ -160,14 +160,14 @@ def handle_inbound(main_db: Session, conv_id: int, msg_id: int) -> None:
                 return
             if buy_intent and not apply_intent:
                 lead, made = L.create_lead(main_db, sdb, {
-                    "name": conv.contact_name or phone, "phone": phone, "item": "INDcool Army Store: buyer enquiry", "message": text[:500],
+                    "name": conv.contact_name or phone, "phone": phone, "item": "Army Appliance Store: buyer enquiry", "message": text[:500],
                     "source": "Army Store customer QR", "channel": "whatsapp", "lead_type": "csd", "csd_tier": "end",
                 })
                 sdb.commit()
                 return
             if apply_intent:
                 lead, made = L.create_lead(main_db, sdb, {
-                    "name": conv.contact_name or phone, "phone": phone, "item": "INDcool Army Store enquiry (WhatsApp)", "message": text[:500],
+                    "name": conv.contact_name or phone, "phone": phone, "item": "Army Appliance Store enquiry (WhatsApp)", "message": text[:500],
                     "source": "WhatsApp", "channel": "whatsapp", "lead_type": "csd", "csd_tier": "retailer", "allow_duplicate": True,
                 })
                 lead.campaign = CAMPAIGN
@@ -182,7 +182,7 @@ def handle_inbound(main_db: Session, conv_id: int, msg_id: int) -> None:
                     from app.services import whatsapp_inbox
 
                     try:
-                        whatsapp_inbox.send_text(main_db, conv, f"Thank you for your interest in the INDcool Veteran Udyam Programme (INDcool Army Store), a Veteran Welfare & Empowerment Initiative by Major General Ramesh Chandra Padhi (Retd.). Please fill in the application here: {link}", None)
+                        whatsapp_inbox.send_text(main_db, conv, f"Thank you for your interest in the INDcool Veteran Udyam Programme (Army Appliance Store), a Veteran Welfare & Empowerment Initiative by Major General Ramesh Chandra Padhi (Retd.). Please fill in the application here: {link}", None)
                     except whatsapp_inbox.SendError:
                         logger.info("army store form link not sent in chat")
         finally:
