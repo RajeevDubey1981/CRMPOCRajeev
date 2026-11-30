@@ -17,7 +17,7 @@ class Claim(Base, TimestampMixin):
     serial_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     order_item_id: Mapped[int | None] = mapped_column(ForeignKey("order_items.id"), nullable=True)
     customer_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    customer_contact: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    customer_contact: Mapped[str | None] = mapped_column(String(100), nullable=True)
     customer_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="Processing", nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(

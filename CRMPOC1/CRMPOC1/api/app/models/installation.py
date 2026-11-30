@@ -14,7 +14,7 @@ class InstallationRequest(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     complaint_id: Mapped[int | None] = mapped_column(ForeignKey("complaints.id"), nullable=True, index=True)
     customer_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    contact_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    contact_number: Mapped[str] = mapped_column(String(100), nullable=False)
     customer_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     pincode: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)

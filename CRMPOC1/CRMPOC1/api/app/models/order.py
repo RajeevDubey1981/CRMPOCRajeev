@@ -29,7 +29,7 @@ class Order(Base, TimestampMixin, SoftDeleteMixin):
     boxes_per_unit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     vendor_id: Mapped[int | None] = mapped_column(ForeignKey("vendors.id"), nullable=True, index=True)
     customer_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
-    customer_contact: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    customer_contact: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     customer_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     customer_city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     customer_state: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -76,7 +76,7 @@ class OrderConsigneeAddress(Base, TimestampMixin):
         index=True,
     )
     consignee_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    contact: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    contact: Mapped[str | None] = mapped_column(String(100), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     state: Mapped[str | None] = mapped_column(String(100), nullable=True)
