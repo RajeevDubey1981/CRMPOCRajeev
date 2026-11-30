@@ -218,7 +218,7 @@ export default function ArmyStoreApply() {
         <div className="border-t border-white/20 px-4 py-1.5 text-center text-[12px] font-semibold tracking-wide text-blue-50">A Veteran Welfare &amp; Empowerment Initiative by {PATRON_NAME}</div>
       </header>
 
-      <main className="relative mx-auto max-w-5xl px-3 pb-28 pt-5 sm:px-4 sm:pt-8">
+      <main className="relative mx-auto max-w-5xl px-3 pb-10 pt-5 sm:px-4 sm:pt-8">
         <div className={done ? "" : "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6"}>
         {!done && <Patron />}
         <div className="vu-rise relative overflow-hidden rounded-3xl lg:order-1 border border-[#2a4a96]/20 bg-white shadow-[0_12px_40px_-18px_rgba(42,74,150,.35)]">
@@ -384,8 +384,8 @@ export default function ArmyStoreApply() {
                 {error && <div className="vu-pop mt-4 rounded-xl border-2 border-[#2a4a96] bg-[#eef2fb] px-4 py-3 text-sm font-semibold text-[#2a4a96]">{error}</div>}
 
                 {/* actions: a sticky bar on a phone, inline on a desktop */}
-                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#d5ddf0] bg-white/90 px-4 pt-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
-                  <div className="mx-auto flex max-w-3xl items-center gap-3">
+                <div className="mt-6">
+                  <div className="flex items-center gap-3">
                     {step > 0 && <button type="button" onClick={back} className="vu-ghost rounded-full border-2 border-[#b9c5e3] px-6 text-sm font-bold text-[#3a4f8a]">Back</button>}
                     {step < 2 ? (
                       <button type="button" onClick={next} className="vu-btn flex-1 rounded-full px-8 text-base font-bold text-white sm:flex-none">Continue</button>
