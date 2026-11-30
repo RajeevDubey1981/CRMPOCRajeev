@@ -5,6 +5,7 @@ import { salesApi } from "../../api/sales.js";
 import { INDIAN_STATES } from "../../constants/indianStates.js";
 import { districtsOf } from "../../constants/indianDistricts.js";
 import { Notice, SalesTabs, btn, errText, fieldClass, useAsync, useSales } from "./salesUi.jsx";
+import ArmyStoreFlyer from "./ArmyStoreFlyer.jsx";
 
 // Who usually sends applicants. Each box below is a list to pick from and can also be typed in freely.
 const SOURCE_CHOICES = [
@@ -23,6 +24,7 @@ export default function ArmyStorePage() {
   const [form, setForm] = useState({ label: "", source: "District Sainik Board", state: "", district: "" });
   const [msg, setMsg] = useState("");
   const [copied, setCopied] = useState("");
+  const [flyerFor, setFlyerFor] = useState(null);
   // suggestions: the fixed list plus whatever was typed before, so a new board typed once is offered next time
   const sourceOptions = [...new Set([...SOURCE_CHOICES, ...(links || []).map((l) => l.source).filter(Boolean)])];
   const districtOptions = districtsOf(form.state);
@@ -146,6 +148,7 @@ export default function ArmyStorePage() {
                   <td className="pr-3"><a className="text-indcool-blue hover:underline" href={full(l)} target="_blank" rel="noreferrer">{full(l)}</a></td>
                   <td className="whitespace-nowrap">
                     <button type="button" className={btn.plain} onClick={() => copy(l)}>{copied === l.code ? "Copied" : "Copy link"}</button>
+                    <button type="button" className={btn.plain} onClick={() => setFlyerFor(l)}>Flyer</button>
                     <button type="button" className={btn.plain} onClick={() => toggle(l)}>{l.is_active ? "Switch off" : "Switch on"}</button>
                   </td>
                 </tr>
@@ -155,6 +158,7 @@ export default function ArmyStorePage() {
           </table>
         </section>
       )}
+      {flyerFor && <ArmyStoreFlyer link={flyerFor} url={full(flyerFor)} onClose={() => setFlyerFor(null)} />}
     </div>
   );
 }
