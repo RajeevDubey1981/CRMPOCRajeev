@@ -843,7 +843,8 @@ def _hydrate_service(db: Session, service: ServiceRequest, user: User | None = N
         payment_requests=[_payment_out(db, row) for row in payment_requests],
         payment_approval_history=[_payment_approval_log_out(db, row) for row in payment_approval_logs],
         order_items=[ServiceOrderItemSummary(**row) for row in build_order_item_summaries(db, service.id)],
-        units=[ServiceRequestUnitOut(**row) for row in build_unit_rows(db, service.id, user=user)],
+        # an engineer is sent only the units given to them, not other engineers' units or unassigned ones
+        units=[ServiceRequestUnitOut(**row) for row in build_unit_rows(db, service.id, engineer_id=user.id if user is not None and _is_engineer(user) else None, user=user)],
         required_document_types=customer_document_types(db, service),
         customer_documents_approved=customer_documents_approved(db, service),
         email_bounced=bounce_info(db, service.customer_email)[0],

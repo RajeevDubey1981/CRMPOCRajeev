@@ -196,14 +196,31 @@ export default function ServiceUnitAssignmentPanel({
     const engineer = engineers.find((row) => String(row.id) === String(assignEngineerId));
     const unitIds = Array.from(selectedUnitIds);
     setAssignmentNotice(null);
+    const availableBefore = availableQuantity;
     try {
       await run(
-        () => servicesApi.assignUnits(service.id, {
-          unit_ids: unitIds,
-          engineer_id: Number(assignEngineerId),
-          remarks: assignRemarks || null,
-          billing_type: assignBillingType,
-        }),
+        async () => {
+          const updated = await servicesApi.assignUnits(service.id, {
+            unit_ids: unitIds,
+            engineer_id: Number(assignEngineerId),
+            remarks: assignRemarks || null,
+            billing_type: assignBillingType,
+          });
+          // the same confirmation as an assignment by quantity: how many were picked, and what is left
+          setAssignmentNotice({
+            type: "success",
+            title: "Selected serials assigned successfully",
+            details: [
+              `Engineer: ${engineer?.name || "Engineer"}`,
+              `Item: ${displayCode(selectedItemCode)}${selectedItem?.item_name ? ` - ${selectedItem.item_name}` : ""}`,
+              `Assigned quantity: ${unitIds.length}`,
+              `Billing: ${assignBillingType}`,
+              `Still unassigned: ${Math.max(availableBefore - unitIds.length, 0)}`,
+              `Engineer will see ${unitIds.length} row(s) assigned to them.`,
+            ],
+          });
+          return updated;
+        },
         { successMessage: `Assigned ${unitIds.length} unit(s) to ${engineer?.name || "engineer"}.` },
       );
       setSelectedUnitIds(new Set());
@@ -717,9 +734,10 @@ export default function ServiceUnitAssignmentPanel({
               type="number"
               min="1"
               max={availableQuantity || undefined}
-              value={assignQuantity}
+              value={selectedUnitIds.size > 0 ? String(selectedUnitIds.size) : assignQuantity}
               onChange={(e) => setAssignQuantity(e.target.value)}
-              disabled={availableQuantity === 0}
+              disabled={availableQuantity === 0 || selectedUnitIds.size > 0}
+              title={selectedUnitIds.size > 0 ? "Follows the serials you ticked" : undefined}
               placeholder={`Quantity (max ${availableQuantity})`}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
