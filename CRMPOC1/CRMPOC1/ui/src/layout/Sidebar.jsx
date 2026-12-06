@@ -1,4 +1,5 @@
 import { roleKey as canonicalRoleKey } from "../utils/roles.js";
+import { NewMark, useNewFeatureMark } from "../hooks/useNewFeatureMark.jsx";
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { NavLink } from "react-router-dom";
@@ -71,7 +72,7 @@ const NAV = [
   },
 ];
 
-function LeafLink({ to, label, disabled, onNavigate, badge }) {
+function LeafLink({ to, label, disabled, onNavigate, badge, isNew }) {
   if (disabled) {
     return (
       <span className="block rounded-md px-2 py-1.5 text-xs text-slate-500 cursor-not-allowed select-none leading-snug">
@@ -92,6 +93,7 @@ function LeafLink({ to, label, disabled, onNavigate, badge }) {
       }
     >
       {label}
+      {isNew && <NewMark />}
       {badge > 0 && <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{badge}</span>}
     </NavLink>
   );
@@ -123,6 +125,7 @@ function Group({ label, children, defaultOpen = false, onNavigate }) {
 export default function Sidebar({ collapsed, mobileOpen = false, onNavigate }) {
   const { user } = useAuth();
   const role = user?.role?.toLowerCase?.() || "";
+  const [newExpense] = useNewFeatureMark("expense_approval");
   const { summary: queriesSummary } = useQuerySummary();
 
   const isVendor = role === "vendor";
@@ -201,6 +204,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onNavigate }) {
               label={item.label}
               disabled={item.disabled}
               onNavigate={onNavigate}
+              isNew={item.expenseApprover && newExpense}
               badge={item.badge === "queries" ? queriesSummary?.unread : item.badge === "paymentQueue" ? paymentQueueCount : 0}
             />
           ),

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ordersApi } from "../../api/orders.js";
+import { NewMark, useNewFeatureMark } from "../../hooks/useNewFeatureMark.jsx";
 import { vendorExpenseRequestsApi } from "../../api/vendorExpenseRequests.js";
 import ExpenseRequestDetail, { StageBadge, fmtMoney } from "../ledger/ExpenseRequestDetail.jsx";
 
@@ -17,6 +18,7 @@ export default function VendorExpenseRequestsPanel() {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [isNew, dismissNew] = useNewFeatureMark("expense_approval");
 
   function load() {
     vendorExpenseRequestsApi.list().then((d) => setRows(d.items || [])).catch(() => {});
@@ -57,8 +59,14 @@ export default function VendorExpenseRequestsPanel() {
           <h2 className="text-sm font-semibold text-slate-800">Expense approvals</h2>
           <p className="text-xs text-slate-500">Raise an extra expense on one of your orders. Sub Admin, Accounts, Audit and Admin approve it, then it is posted to your ledger.</p>
         </div>
-        <button type="button" onClick={openForm} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Raise expense approval</button>
+        <button type="button" onClick={openForm} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Raise expense approval{isNew && <NewMark />}</button>
       </div>
+      {isNew && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-blue-200 border-l-4 border-l-blue-600 bg-blue-50 px-3 py-2 text-sm">
+          <span><b>New:</b> you can now raise an extra expense on an order. Sub Admin, Accounts, Audit and Admin approve it, then it is posted to your ledger.</span>
+          <button type="button" onClick={dismissNew} className="whitespace-nowrap font-bold text-blue-800">Got it</button>
+        </div>
+      )}
 
       {rows.length > 0 && (
         <div className="mt-3 overflow-x-auto">

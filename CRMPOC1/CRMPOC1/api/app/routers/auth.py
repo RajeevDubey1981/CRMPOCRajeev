@@ -130,6 +130,7 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
 
     user.failed_login_attempts = 0
     user.locked_until = None
+    user.login_count = (user.login_count or 0) + 1
     db.commit()
 
     token = create_access_token(subject=str(user.id), extra_claims={"role": user.role})
@@ -150,6 +151,30 @@ def logout(response: Response, _: User = Depends(get_current_user)):
     # The access token itself is stateless and stays valid until it expires either way; this only drops
     # the cookie that was unlocking /uploads for this browser.
     response.delete_cookie(SESSION_COOKIE, path="/uploads")
+    return {"ok": True}
+
+
+NEW_FEATURES = {"expense_approval": 5}  # feature -> how many logins the NEW mark stays
+
+
+@router.get("/feature-marks")
+def feature_marks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Which NEW marks this person should still see: within the first N logins and not dismissed."""
+    from app.models.feature_mark import UserFeatureDismissal
+
+    gone = set(db.scalars(select(UserFeatureDismissal.feature).where(UserFeatureDismissal.user_id == user.id)))
+    return {"show": [f for f, n in NEW_FEATURES.items() if (user.login_count or 0) <= n and f not in gone]}
+
+
+@router.post("/feature-marks/{feature}/dismiss")
+def dismiss_feature_mark(feature: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models.feature_mark import UserFeatureDismissal
+
+    if feature not in NEW_FEATURES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown feature")
+    if db.scalar(select(UserFeatureDismissal.id).where(UserFeatureDismissal.user_id == user.id, UserFeatureDismissal.feature == feature)) is None:
+        db.add(UserFeatureDismissal(user_id=user.id, feature=feature))
+        db.commit()
     return {"ok": True}
 
 

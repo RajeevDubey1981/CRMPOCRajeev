@@ -24,6 +24,7 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     coverage: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON, see app/services/coverage.py
     vendor_types: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list: GeM, CSD, Retail, SSD ... a vendor can be several at once
     skills: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of item categories the engineer works on; empty = any
+    login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")  # successful logins, for the NEW feature mark
     can_manage_bids: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     can_manage_marketing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # How many days this engineer is paid within, of each amount credited to them. Null = no cycle set.
