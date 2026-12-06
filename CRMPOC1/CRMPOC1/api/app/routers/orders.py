@@ -92,6 +92,27 @@ def _resolve_user_name(db: Session, user_id: int | None) -> str | None:
     return u.name if u else None
 
 
+def _vendor_advance(db: Session, vendor_id: int, order_id: int | None):
+    """The vendor's Dena hai balance (opening balance included), not counting this order's own OEM bill."""
+    from app.models.account_ledger import AccountLedgerEntry
+    from app.services.account_ledger import compute_balance
+
+    stmt = select(AccountLedgerEntry).where(AccountLedgerEntry.party_type == "vendor", AccountLedgerEntry.party_id == vendor_id)
+    if order_id is not None:
+        stmt = stmt.where(~((AccountLedgerEntry.source_type == "oem_bill") & (AccountLedgerEntry.source_id == order_id)))
+    return compute_balance(list(db.scalars(stmt).all()))
+
+
+@router.get("/oem-advance")
+def oem_advance(vendor_id: int, order_id: int | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """For the Bill Amount box: how much OEM bill this vendor's advance can cover right now."""
+    if user.role == "vendor":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not available")
+    order = db.get(Order, order_id) if order_id else None
+    existing = float(order.oem_bill_amount) if order is not None and order.vendor_id == vendor_id and order.oem_bill_amount is not None else 0.0
+    return {"advance": float(_vendor_advance(db, vendor_id, order_id)), "existing_bill": existing}
+
+
 def _require_advance_for_oem_bill(db: Session, order: Order, data: dict) -> None:
     """From 6 Dec 2026: an OEM Bill Amount can be saved only if the vendor's advance (the Dena hai balance,
     opening balance included, not counting this order's own bill) is equal to or more than the amount.
@@ -109,11 +130,7 @@ def _require_advance_for_oem_bill(db: Session, order: Order, data: dict) -> None
     vendor_id = data.get("vendor_id", order.vendor_id)
     if new <= 0 or vendor_id is None or (new <= old and vendor_id == order.vendor_id):
         return
-    entries = db.scalars(select(AccountLedgerEntry).where(
-        AccountLedgerEntry.party_type == "vendor", AccountLedgerEntry.party_id == vendor_id,
-        ~((AccountLedgerEntry.source_type == "oem_bill") & (AccountLedgerEntry.source_id == order.id)),
-    )).all()
-    advance = compute_balance(list(entries))
+    advance = _vendor_advance(db, vendor_id, order.id)
     if advance >= new:
         return
     vendor = db.get(Vendor, vendor_id)

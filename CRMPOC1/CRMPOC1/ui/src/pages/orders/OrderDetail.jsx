@@ -253,6 +253,15 @@ export default function OrderDetail() {
   const [progressTarget, setProgressTarget] = useState(null);
   const [progressLoading, setProgressLoading] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [advanceInfo, setAdvanceInfo] = useState(null); // the vendor's advance, for the Bill Amount box
+  const [lowBalance, setLowBalance] = useState(false);
+  useEffect(() => {
+    setLowBalance(false);
+    if (!editing || !editForm.vendor_id || user?.role === "vendor") { setAdvanceInfo(null); return undefined; }
+    let live = true;
+    ordersApi.oemAdvance({ vendor_id: editForm.vendor_id, order_id: id }).then((d) => live && setAdvanceInfo(d)).catch(() => live && setAdvanceInfo(null));
+    return () => { live = false; };
+  }, [editing, editForm.vendor_id, id, user?.role]);
   const [editErr, setEditErr] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [vendors, setVendors] = useState([]);
@@ -1922,10 +1931,26 @@ export default function OrderDetail() {
                 <input
                   type="number" min="0" step="0.01"
                   value={editForm.oem_bill_amount}
-                  onChange={(e) => setEF("oem_bill_amount", e.target.value)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // not more than the vendor's advance can cover (an unchanged or lower bill is always fine)
+                    if (advanceInfo && v !== "" && Number(v) > Math.max(advanceInfo.advance, advanceInfo.existing_bill)) {
+                      setLowBalance(true);
+                      return;
+                    }
+                    setLowBalance(false);
+                    setEF("oem_bill_amount", v);
+                  }}
                   disabled={!canManageOemBill}
                   className={fieldClass}
                 />
+                {advanceInfo && (
+                  <p className={`mt-1 text-xs ${lowBalance ? "font-semibold text-red-600" : "text-slate-500"}`}>
+                    {lowBalance
+                      ? `Low balance: this vendor's advance is only ₹${Math.max(advanceInfo.advance, advanceInfo.existing_bill).toLocaleString("en-IN")}. The bill cannot be more than that. Ask Accounts to add the advance first.`
+                      : `Vendor advance available: ₹${Math.max(advanceInfo.advance, 0).toLocaleString("en-IN")}`}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-slate-400">Saving this debits the vendor's account (Lena hai) automatically.</p>
               </div>
             )}
