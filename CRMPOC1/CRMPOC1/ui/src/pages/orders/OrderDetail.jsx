@@ -1926,7 +1926,7 @@ export default function OrderDetail() {
                   disabled={!canManageOemBill}
                   className={fieldClass}
                 />
-                <p className="mt-1 text-xs text-slate-400">Saving this credits the vendor's account automatically.</p>
+                <p className="mt-1 text-xs text-slate-400">Saving this debits the vendor's account (Lena hai) automatically.</p>
               </div>
             )}
             {!isVendor && (

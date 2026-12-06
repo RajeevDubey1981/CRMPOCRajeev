@@ -99,7 +99,9 @@ def _create_pending_payment(
 def _post_pending_payment(db: Session, pending: PendingLedgerPayment) -> AccountLedgerEntry:
     """Audit approved it: write the real ledger debit now, and sync back to whatever raised it."""
     entry = AccountLedgerEntry(
-        party_type=pending.party_type, party_id=pending.party_id, entry_type="debit", amount=pending.amount,
+        party_type=pending.party_type, party_id=pending.party_id,
+        # a vendor's return reverses the OEM bill, which is a Debit, so it is a Credit
+        entry_type="credit" if (pending.party_type == "vendor" and pending.source_type == "return") else "debit", amount=pending.amount,
         description=pending.description, source_type=pending.source_type, source_id=pending.source_id,
         entry_date=pending.entry_date, created_by_user_id=pending.raised_by_user_id,
     )
@@ -376,7 +378,7 @@ def process_return(
     def _post_or_queue(amount: float, description: str) -> None:
         if bypass:
             db.add(AccountLedgerEntry(
-                party_type="vendor", party_id=order.vendor_id, entry_type="debit", amount=amount,
+                party_type="vendor", party_id=order.vendor_id, entry_type="credit", amount=amount,
                 description=description, source_type="return", source_id=order.id,
                 entry_date=entry_date, created_by_user_id=user.id, audit_bypassed=True,
             ))

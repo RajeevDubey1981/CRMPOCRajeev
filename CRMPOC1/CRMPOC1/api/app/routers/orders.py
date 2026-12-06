@@ -94,7 +94,7 @@ def _resolve_user_name(db: Session, user_id: int | None) -> str | None:
 
 def _sync_oem_bill_ledger_entry(db: Session, order: Order) -> None:
     """Keeps the vendor's ledger (AccountLedgerEntry) in step with the order's OEM Bill Amount: one
-    Credit entry per order, created the first time an amount is set, updated in place (never
+    Debit entry (Lena hai: the vendor owes INDcool the bill) per order, created the first time an amount is set, updated in place (never
     duplicated) if it's edited again, and removed if the amount or the vendor is cleared."""
     from app.models.account_ledger import AccountLedgerEntry
 
@@ -112,11 +112,12 @@ def _sync_oem_bill_ledger_entry(db: Session, order: Order) -> None:
     description = f"OEM Bill {order.oem_bill_no or '—'} — Order {order.order_no or order.id}"
     if existing:
         existing.party_id = order.vendor_id
+        existing.entry_type = "debit"  # the OEM bill is a Debit (Lena hai) on the vendor
         existing.amount = order.oem_bill_amount
         existing.description = description
     else:
         db.add(AccountLedgerEntry(
-            party_type="vendor", party_id=order.vendor_id, entry_type="credit", amount=order.oem_bill_amount,
+            party_type="vendor", party_id=order.vendor_id, entry_type="debit", amount=order.oem_bill_amount,
             description=description, source_type="oem_bill", source_id=order.id,
             entry_date=order.order_date, created_by_user_id=order.created_by,
         ))

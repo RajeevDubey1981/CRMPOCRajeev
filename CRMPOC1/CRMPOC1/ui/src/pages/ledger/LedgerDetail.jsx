@@ -405,7 +405,7 @@ export default function LedgerDetail() {
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{e.source_type.replace(/_/g, " ")}</td>
                   <td className="px-3 py-2">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ENTRY_STYLE[e.entry_type]}`}>{ENTRY_LABEL[e.entry_type]}</span>
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ENTRY_STYLE[e.entry_type]}`}>{partyType === "vendor" && e.entry_type === "debit" ? "Lena hai (Dr)" : ENTRY_LABEL[e.entry_type]}</span>
                     {e.audit_bypassed && (
                       <span className="ml-1 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700" title="An Admin posted this directly, skipping the Audit queue">
                         ⚠ Unaudited
