@@ -196,6 +196,7 @@ def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: 
         "payment_cycle_days": cycle_days,
         "opening_balance": float(opening.amount) if opening else None,
         "opening_balance_type": opening.entry_type if opening else None,
+        "opening_balance_date": opening.entry_date if opening else None,
         "balance": float(balance),
         "total_credit": float(sum((Decimal(str(e.amount)) for e in entries if e.entry_type == "credit"), Decimal("0"))),
         "total_debit": float(sum((Decimal(str(e.amount)) for e in entries if e.entry_type == "debit"), Decimal("0"))),
@@ -864,6 +865,8 @@ def set_opening_balance(
     _require(db, user, party_type, "can_edit")
     _enforce_self_scope(db, user, party_type, party_id)
     party = _load_party(db, party_type, party_id)
+    if body.as_of is not None and body.as_of > datetime.now(timezone.utc).date():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The opening balance date cannot be in the future")
     # Lock this party's own row for the rest of the call, same pattern as the order/approval locks
     # above -- without it, a double-click/retry could both miss the same not-yet-committed
     # "existing" row and insert two opening entries (security review).
