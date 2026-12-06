@@ -932,6 +932,12 @@ def list_services(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=200),
     search: str | None = None,
+    id: int | None = None,
+    request_no: str | None = None,
+    customer_name: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
+    serial: str | None = None,
     status_filter: str | None = Query(None, alias="status"),
     status_in: str | None = Query(None, description="Comma-separated statuses, OR'd together"),
     service_type: str | None = None,
@@ -976,10 +982,44 @@ def list_services(
             ServiceRequest.status == "Service Team Review",
             exists().where(ServiceStatusLog.service_request_id == ServiceRequest.id, ServiceStatusLog.action == "Returned to Service Manager"),
         )
-    if date_from:
-        stmt = stmt.where(ServiceRequest.request_date >= date_from)
-    if date_to:
-        stmt = stmt.where(ServiceRequest.request_date <= date_to)
+    if id is not None:
+        # an exact ID is found whatever the dates say
+        stmt = stmt.where(ServiceRequest.id == id)
+    else:
+        if date_from:
+            stmt = stmt.where(ServiceRequest.request_date >= date_from)
+        if date_to:
+            stmt = stmt.where(ServiceRequest.request_date <= date_to)
+    if request_no and request_no.strip():
+        stmt = stmt.where(ServiceRequest.request_no.ilike(f"%{request_no.strip()}%"))
+    if customer_name and customer_name.strip():
+        like_name = f"%{customer_name.strip()}%"
+        stmt = stmt.where(or_(
+            ServiceRequest.customer_name.ilike(like_name),
+            ServiceRequest.customer_email.ilike(like_name),
+            ServiceRequest.complaint_id.in_(select(Complaint.id).where(Complaint.customer_name.ilike(like_name))),
+            ServiceRequest.order_id.in_(select(Order.id).where(Order.customer_name.ilike(like_name))),
+        ))
+    if mobile and mobile.strip():
+        # the number as typed (spaces, +91...), on the request itself or on its complaint or order
+        on_request = mobile_matches(ServiceRequest.customer_mobile, mobile)
+        if on_request is None:
+            stmt = stmt.where(ServiceRequest.customer_mobile.ilike(f"%{mobile.strip()}%"))
+        else:
+            stmt = stmt.where(or_(
+                on_request,
+                ServiceRequest.complaint_id.in_(select(Complaint.id).where(mobile_matches(Complaint.customer_mobile, mobile))),
+                ServiceRequest.order_id.in_(select(Order.id).where(mobile_matches(Order.customer_contact, mobile))),
+            ))
+    if email and email.strip():
+        like_email = f"%{email.strip()}%"
+        stmt = stmt.where(or_(
+            ServiceRequest.customer_email.ilike(like_email),
+            ServiceRequest.complaint_id.in_(select(Complaint.id).where(Complaint.customer_email.ilike(like_email))),
+            ServiceRequest.order_id.in_(select(Order.id).where(Order.customer_email.ilike(like_email))),
+        ))
+    if serial and serial.strip():
+        stmt = stmt.where(ServiceRequest.serial_no.ilike(f"%{serial.strip()}%"))
     if search:
         like = f"%{search.strip()}%"
         by_id = [ServiceRequest.id == int(search.strip())] if search.strip().isdigit() and len(search.strip()) < 10 else []
