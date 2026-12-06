@@ -7,6 +7,8 @@ export const accountLedgerApi = {
   get: (partyType, partyId) => api.get(`/api/ledger/${partyType}/${partyId}`).then((r) => r.data),
   setOpeningBalance: (partyType, partyId, body) =>
     api.post(`/api/ledger/${partyType}/${partyId}/opening-balance`, body).then((r) => r.data),
+  openingBalances: () => api.get("/api/ledger/opening-balances").then((r) => r.data),
+  saveOpeningDates: (body) => api.post("/api/ledger/opening-balances/dates", body).then((r) => r.data),
   setCycle: (partyType, partyId, body) =>
     api.post(`/api/ledger/${partyType}/${partyId}/cycle`, body).then((r) => r.data),
   addEntry: (partyType, partyId, body) =>

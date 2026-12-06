@@ -107,6 +107,7 @@ function VendorExpenseRaisePanel({ vendorId }) {
 export default function LedgerDetail() {
   const { partyType, id } = useParams();
   const { user: viewer } = useAuth();
+  const canSetOpeningDate = ["admin", "sub_admin"].includes(normalizedRole(viewer?.role));
   // Admin, Sub Admin, Accounts and Audit (and anyone with the orders permission) can open the order behind a line
   const canOpenOrder = isSystemAdminRole(viewer?.role)
     || ["sub_admin", "accounts", "audit"].includes(normalizedRole(viewer?.role))
@@ -144,10 +145,10 @@ export default function LedgerDetail() {
 
   async function saveOpening() {
     if (openingAmount === "" || Number(openingAmount) < 0) { setErr("Enter an opening balance amount"); return; }
-    if (!openingDate) { setErr("Choose the date of the opening balance"); return; }
+    if (canSetOpeningDate && !openingDate) { setErr("Choose the date of the opening balance"); return; }
     setBusy(true); setErr("");
     try {
-      await accountLedgerApi.setOpeningBalance(partyType, partyId, { amount: Number(openingAmount), entry_type: openingType, as_of: openingDate });
+      await accountLedgerApi.setOpeningBalance(partyType, partyId, { amount: Number(openingAmount), entry_type: openingType, ...(canSetOpeningDate ? { as_of: openingDate } : {}) });
       load();
     } catch (e) {
       setErr(e.response?.data?.detail || "Could not save opening balance");
@@ -212,7 +213,7 @@ export default function LedgerDetail() {
             <div className="text-lg font-bold">{data.opening_balance != null ? fmtMoney(data.opening_balance) : "—"}</div>
             {data.opening_balance != null && (
               <div className="text-xs text-slate-500">
-                {data.opening_balance_type === "debit" ? "Lena hai (Dr)" : "Dena hai (Cr)"}{data.opening_balance_date ? ` · ${fmtDate(data.opening_balance_date)} se` : ""}
+                {data.opening_balance_type === "debit" ? "Lena hai (Dr)" : "Dena hai (Cr)"}{data.opening_balance_date ? ` · ${fmtDate(data.opening_balance_date)} se` : ""}{data.opening_balance_date_confirmed === false ? " (date confirm nahi)" : ""}
               </div>
             )}
           </div>
@@ -321,10 +322,12 @@ export default function LedgerDetail() {
                   <option value="debit">Lena hai (Dr) — unse lena hai</option>
                 </select>
               </div>
-              <div className="w-44">
-                <label className="text-xs uppercase tracking-wide text-slate-500">Opening date — kis date se</label>
-                <input type="date" max={new Date().toISOString().slice(0, 10)} value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} className={inputClass()} />
-              </div>
+              {canSetOpeningDate && (
+                <div className="w-44">
+                  <label className="text-xs uppercase tracking-wide text-slate-500">Opening date — kis date se</label>
+                  <input type="date" max={new Date().toISOString().slice(0, 10)} value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} className={inputClass()} />
+                </div>
+              )}
               <button type="button" disabled={busy} onClick={saveOpening} className="mb-0.5 rounded-md border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50">Save</button>
             </div>
 

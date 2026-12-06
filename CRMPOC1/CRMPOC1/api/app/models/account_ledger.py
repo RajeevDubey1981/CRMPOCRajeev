@@ -48,3 +48,18 @@ class AccountLedgerEntry(Base):
     # True only when an Admin posted one of those same debit kinds directly, skipping Audit. Never set
     # for credits or for flows Audit was never part of (OEM bill, job payout, vendor-approved expense).
     audit_bypassed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # Opening balances only: set once someone has chosen the real date. Older ones carry just the day they were typed in.
+    date_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LedgerOpeningDateChange(Base):
+    """Who moved an opening balance to which date, and from which."""
+
+    __tablename__ = "ledger_opening_date_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("account_ledger_entries.id"), nullable=False, index=True)
+    old_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    new_date: Mapped[date] = mapped_column(Date, nullable=False)
+    changed_by_user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

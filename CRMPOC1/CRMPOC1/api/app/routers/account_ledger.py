@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models.account_ledger import AccountLedgerEntry
+from app.models.account_ledger import AccountLedgerEntry, LedgerOpeningDateChange
 from app.models.bank_statement import BankStatementImport, BankStatementLine
 from app.models.courier import Courier
 from app.models.order import Order, OrderItem
@@ -197,6 +197,7 @@ def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: 
         "opening_balance": float(opening.amount) if opening else None,
         "opening_balance_type": opening.entry_type if opening else None,
         "opening_balance_date": opening.entry_date if opening else None,
+        "opening_balance_date_confirmed": bool(opening and opening.date_confirmed_at),
         "balance": float(balance),
         "total_credit": float(sum((Decimal(str(e.amount)) for e in entries if e.entry_type == "credit"), Decimal("0"))),
         "total_debit": float(sum((Decimal(str(e.amount)) for e in entries if e.entry_type == "debit"), Decimal("0"))),
@@ -851,6 +852,64 @@ def get_ledger(party_type: PartyType, party_id: int, db: Session = Depends(get_d
     return _detail(db, party_type, party_id, party, can_edit)
 
 
+def _can_set_opening_dates(user: User) -> bool:
+    """Only Admin and Sub Admin may say which date an opening balance was taken on."""
+    return role_key(user.role) in {"admin", "sub_admin"}
+
+
+@router.get("/opening-balances")
+def list_opening_balances(party_type: Optional[PartyType] = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if not _can_set_opening_dates(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin or Sub Admin can open this page")
+    stmt = select(AccountLedgerEntry).where(AccountLedgerEntry.source_type == "opening")
+    if party_type:
+        stmt = stmt.where(AccountLedgerEntry.party_type == party_type)
+    rows = db.scalars(stmt.order_by(AccountLedgerEntry.party_type, AccountLedgerEntry.id)).all()
+    items = [{
+        "entry_id": e.id, "party_type": e.party_type, "party_id": e.party_id,
+        "name": _party_name_safe(db, e.party_type, e.party_id) or f"#{e.party_id}",
+        "amount": float(e.amount), "entry_type": e.entry_type, "entry_date": e.entry_date,
+        "confirmed": e.date_confirmed_at is not None,
+    } for e in rows]
+    items.sort(key=lambda i: (i["confirmed"], i["party_type"], i["name"].lower()))
+    return {"items": items, "not_confirmed": sum(1 for i in items if not i["confirmed"])}
+
+
+class OpeningDateItem(BaseModel):
+    party_type: PartyType
+    party_id: int
+    as_of: date
+
+
+class OpeningDatesIn(BaseModel):
+    items: list[OpeningDateItem] = Field(min_length=1, max_length=500)
+
+
+@router.post("/opening-balances/dates")
+def save_opening_dates(body: OpeningDatesIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    if not _can_set_opening_dates(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin or Sub Admin can change opening balance dates")
+    today = datetime.now(timezone.utc).date()
+    now = datetime.now(timezone.utc)
+    entries = []
+    for item in body.items:
+        if item.as_of > today:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "An opening balance date cannot be in the future")
+        entry = db.scalar(select(AccountLedgerEntry).where(
+            AccountLedgerEntry.party_type == item.party_type, AccountLedgerEntry.party_id == item.party_id,
+            AccountLedgerEntry.source_type == "opening").with_for_update())
+        if entry is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No opening balance found for one of the parties")
+        entries.append((entry, item.as_of))
+    for entry, new_date in entries:
+        if entry.entry_date != new_date:
+            db.add(LedgerOpeningDateChange(entry_id=entry.id, old_date=entry.entry_date, new_date=new_date, changed_by_user_id=user.id))
+            entry.entry_date = new_date
+        entry.date_confirmed_at = now
+    db.commit()
+    return list_opening_balances(None, db, user)
+
+
 class OpeningBalanceIn(BaseModel):
     amount: float = Field(ge=0)
     entry_type: Literal["credit", "debit"]
@@ -878,18 +937,29 @@ def set_opening_balance(
         )
         .with_for_update()
     )
+    if body.as_of is not None and not _can_set_opening_dates(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin or Sub Admin can set the date of an opening balance")
     entry_date = body.as_of or (existing.entry_date if existing else datetime.now(timezone.utc).date())
+    confirmed_now = datetime.now(timezone.utc) if body.as_of is not None else None
     if existing:
+        if body.as_of is not None and existing.entry_date != body.as_of:
+            db.add(LedgerOpeningDateChange(entry_id=existing.id, old_date=existing.entry_date, new_date=body.as_of, changed_by_user_id=user.id))
         existing.amount = body.amount
         existing.entry_type = body.entry_type
         existing.entry_date = entry_date
         existing.description = "Opening balance"
+        if confirmed_now:
+            existing.date_confirmed_at = confirmed_now
     else:
-        db.add(AccountLedgerEntry(
+        entry = AccountLedgerEntry(
             party_type=party_type, party_id=party_id, entry_type=body.entry_type, amount=body.amount,
             description="Opening balance", source_type="opening", entry_date=entry_date,
-            created_by_user_id=user.id,
-        ))
+            created_by_user_id=user.id, date_confirmed_at=confirmed_now,
+        )
+        db.add(entry)
+        db.flush()
+        if body.as_of is not None:
+            db.add(LedgerOpeningDateChange(entry_id=entry.id, old_date=None, new_date=body.as_of, changed_by_user_id=user.id))
     db.commit()
     return _detail(db, party_type, party_id, party, True)
 

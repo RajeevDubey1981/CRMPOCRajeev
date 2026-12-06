@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { accountLedgerApi } from "../../api/accountLedger.js";
 import { api } from "../../api/client.js";
 import { fmtIST } from "../../utils/time.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { roleKey } from "../../utils/roles.js";
 
 const PAYMENT_STAGE_COLORS = {
   service_role: "#2563c7",
@@ -470,6 +472,7 @@ function StatementUploadPanel() {
 }
 
 export default function AccountsDashboard() {
+  const { user: authUser } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -489,9 +492,14 @@ export default function AccountsDashboard() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold text-slate-800">Accounts Dashboard</h1>
-        <p className="text-sm text-slate-500">Kya dena hai, kya diya, aur kaun overdue hai: har vendor, courier aur engineer ka.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-800">Accounts Dashboard</h1>
+          <p className="text-sm text-slate-500">Kya dena hai, kya diya, aur kaun overdue hai: har vendor, courier aur engineer ka.</p>
+        </div>
+        {["admin", "sub_admin"].includes(roleKey(authUser?.role)) && (
+          <Link to="/ledger/opening-dates" className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Opening balance dates</Link>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

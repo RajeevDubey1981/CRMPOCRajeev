@@ -39,6 +39,17 @@ class OpeningDateTests(unittest.TestCase):
         db.commit()
         self.vid = vendor.id
         self.token = create_access_token(subject=str(self.admin.id), extra_claims={"role": "admin"})
+        other = {}
+        for role in ("sub_admin", "accounts"):
+            u = User(name=role, email=f"{role}@t.com", password_hash=hash_password("pw123456"), role=role, is_active=True)
+            db.add(u)
+            db.flush()
+            r = db.query(Role).filter(Role.name == role).first()
+            if r is not None:
+                db.add(Permission(role_id=r.id, module="vendor_ledger", can_view=True, can_create=True, can_edit=True, can_delete=True, can_export=True))
+            other[role] = u
+        db.commit()
+        self.tokens = {k: create_access_token(subject=str(u.id), extra_claims={"role": u.role}) for k, u in other.items()}
 
         def override():
             s = self.Session()
@@ -61,6 +72,36 @@ class OpeningDateTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["opening_balance_date"], "2026-04-01")
         self.assertEqual(self.post(amount=60000, entry_type="credit", as_of="2026-04-05").json()["opening_balance_date"], "2026-04-05", "changeable")
+
+    def as_(self, role, method, path, **kw):
+        h = {"Authorization": f"Bearer {self.tokens[role]}"}
+        return getattr(self.client, method)(path, headers=h, **kw)
+
+    def test_only_admin_and_sub_admin_can_set_dates_and_open_the_page(self):
+        body = {"amount": 1000, "entry_type": "credit", "as_of": "2026-04-01"}
+        self.assertEqual(self.as_("accounts", "post", f"/api/ledger/vendor/{self.vid}/opening-balance", json=body).status_code, 403)
+        self.assertEqual(self.as_("accounts", "get", "/api/ledger/opening-balances").status_code, 403)
+        self.assertEqual(self.as_("sub_admin", "post", f"/api/ledger/vendor/{self.vid}/opening-balance", json=body).status_code, 200)
+        self.assertEqual(self.as_("sub_admin", "get", "/api/ledger/opening-balances").status_code, 200)
+
+    def test_old_dates_are_listed_unconfirmed_then_fixed_in_bulk_and_logged(self):
+        from app.models.account_ledger import AccountLedgerEntry, LedgerOpeningDateChange
+        with self.Session() as s:
+            s.add(AccountLedgerEntry(party_type="vendor", party_id=self.vid, entry_type="credit", amount=500, description="Opening balance",
+                                     source_type="opening", entry_date=date(2026, 11, 2)))
+            s.commit()
+        r = self.client.get("/api/ledger/opening-balances", headers={"Authorization": f"Bearer {self.token}"}).json()
+        self.assertEqual((r["not_confirmed"], r["items"][0]["confirmed"], r["items"][0]["name"]), (1, False, "V One"))
+        save = self.client.post("/api/ledger/opening-balances/dates", json={"items": [{"party_type": "vendor", "party_id": self.vid, "as_of": "2026-04-01"}]},
+                                headers={"Authorization": f"Bearer {self.token}"})
+        self.assertEqual(save.status_code, 200, save.text)
+        self.assertEqual((save.json()["not_confirmed"], save.json()["items"][0]["entry_date"], save.json()["items"][0]["amount"]), (0, "2026-04-01", 500.0))
+        with self.Session() as s:
+            change = s.query(LedgerOpeningDateChange).one()
+            self.assertEqual((change.old_date, change.new_date), (date(2026, 11, 2), date(2026, 4, 1)))
+        late = self.client.post("/api/ledger/opening-balances/dates", json={"items": [{"party_type": "vendor", "party_id": self.vid, "as_of": (date.today() + timedelta(days=1)).isoformat()}]},
+                                headers={"Authorization": f"Bearer {self.token}"})
+        self.assertEqual(late.status_code, 400)
 
     def test_a_future_date_is_refused(self):
         tomorrow = (date.today() + timedelta(days=1)).isoformat()
