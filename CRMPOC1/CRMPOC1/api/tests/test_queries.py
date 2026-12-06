@@ -89,8 +89,12 @@ class QueriesTests(unittest.TestCase):
         url = f"/api/queries/{q['id']}"
         opened = self.client.get(url, headers=self.h(self.admin)).json()
         self.assertEqual(opened["unread_count"], 1, "shown as new the first time it is opened")
-        self.assertEqual(self.client.get("/api/queries/summary", headers=self.h(self.admin)).json()["unread"], 0, "then it is read")
+        # an Admin sees the Sub Admin's side: it stays new for the Admin until the Sub Admin has opened it
+        self.assertEqual(self.client.get("/api/queries/summary", headers=self.h(self.admin)).json()["unread"], 1, "the Sub Admin has not opened it yet")
         self.assertEqual(self.client.get("/api/queries/summary", headers=self.h(self.sub)).json()["unread"], 1, "reading is kept per person")
+        self.client.get(url, headers=self.h(self.sub))
+        self.assertEqual(self.client.get("/api/queries/summary", headers=self.h(self.admin)).json()["unread"], 0, "the Sub Admin opened it")
+        self.assertEqual(self.client.get("/api/queries/summary", headers=self.h(self.sub)).json()["unread"], 0)
 
         r = self.client.post(f"{url}/messages", json={"body": "Sent to accounts, it will be paid tomorrow."}, headers=self.h(self.admin))
         self.assertEqual(r.status_code, 200, r.text)
@@ -107,7 +111,7 @@ class QueriesTests(unittest.TestCase):
         again = self.client.post(f"{url}/messages", json={"body": "Thank you, but the amount is short."}, headers=self.h(self.eng)).json()
         self.assertEqual(again["status"], "Open", "an answer from the user puts it back to the staff")
         sub = self.client.get("/api/queries", params={"status": "Open"}, headers=self.h(self.sub)).json()
-        self.assertEqual((len(sub), sub[0]["unread_count"], sub[0]["last_sender_name"]), (1, 3, "eng"))
+        self.assertEqual((len(sub), sub[0]["unread_count"], sub[0]["last_sender_name"]), (1, 2, "eng"))  # the Sub Admin had opened it once
 
     def test_closing_and_reopening(self):
         q = self.raise_query(self.eng)

@@ -102,7 +102,22 @@ def _active_user(db: Session, user_id: int) -> User:
 
 
 def _unread(db: Session, user: User, queries: list[UserQuery]) -> dict[int, int]:
-    """For each thread, the messages from other people this person can read and has not read yet."""
+    """For each thread, the messages from other people this person can read and has not read yet.
+
+    For an Admin this is the Sub Admin's side: an Admin does not have to open or answer queries, so a query counts as
+    new for the Admin while the Sub Admin has not opened it yet (every Sub Admin, when there are several). With no
+    Sub Admin in the system an Admin sees their own unread messages."""
+    if role_key(user.role) == "admin":
+        subs = list(db.scalars(select(User).where(User.is_active.is_(True), User.deleted_at.is_(None), func.lower(User.role).in_(("sub_admin", "sub admin")))))
+        subs = [s for s in subs if role_key(s.role) == "sub_admin"]
+        if subs:
+            per = [_unread_of(db, s, queries) for s in subs]
+            ids = set.intersection(*(set(d) for d in per)) if per else set()
+            return {i: min(d[i] for d in per) for i in ids}
+    return _unread_of(db, user, queries)
+
+
+def _unread_of(db: Session, user: User, queries: list[UserQuery]) -> dict[int, int]:
     if not queries:
         return {}
     ids = [q.id for q in queries]
@@ -306,6 +321,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "by_holder": sorted(by_holder.values(), key=lambda r: (-r["late"], -r["waiting"]))[:6],
         "first_answer_hours": round(sum(first_hours) / len(first_hours), 1) if first_hours else None,
         "staff": is_staff(user),
+        "as_sub_admin": role_key(user.role) == "admin",
     }
 
 

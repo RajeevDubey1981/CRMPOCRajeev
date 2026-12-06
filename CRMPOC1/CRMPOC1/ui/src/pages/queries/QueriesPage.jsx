@@ -10,7 +10,7 @@ import RaiseQueryModal from "../../components/queries/RaiseQueryModal.jsx";
 import { AddPeopleModal, ForwardModal, roleLabel } from "../../components/queries/QueryPeopleModals.jsx";
 import { Mark, isTypedDay, isTypedNumber } from "../../components/queries/queryHighlight.jsx";
 import { STATUS_STYLE, timeAgo } from "../../components/queries/useQuerySummary.js";
-import { isQueryStaffRole } from "../../utils/roles.js";
+import { isQueryStaffRole, roleKey } from "../../utils/roles.js";
 import { fmtIST } from "../../utils/time.js";
 
 const FILTERS = [
@@ -510,6 +510,7 @@ export default function QueriesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const staff = isQueryStaffRole(user?.role);
+  const adminView = roleKey(user?.role) === "admin"; // an Admin sees the Sub Admin's side: opened, waiting for an answer
   const [filter, setFilter] = useState("Active");
   const [search, setSearch] = useState("");
   const [queryNo, setQueryNo] = useState("");
@@ -595,7 +596,7 @@ export default function QueriesPage() {
       {ringing > 0 && (
         <div className="q-alarm flex items-center gap-3 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white">
           <span className="q-bell grid h-8 w-8 place-items-center rounded-full bg-white/20"><BellIcon size={16} /></span>
-          {ringing === 1 ? "1 query has waited over 24 hours for your answer" : `${ringing} queries have waited over 24 hours for your answer`}
+          {ringing === 1 ? `1 query has waited over 24 hours for ${adminView ? "the Sub Admin's" : "your"} answer` : `${ringing} queries have waited over 24 hours for ${adminView ? "the Sub Admin's" : "your"} answer`}
         </div>
       )}
 

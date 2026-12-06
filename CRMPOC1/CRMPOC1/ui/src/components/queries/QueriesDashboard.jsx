@@ -81,7 +81,7 @@ export default function QueriesDashboard({ data, tile, onTile, kind, onKind, hol
               </span>
               <div className={`mt-1 text-[30px] font-extrabold leading-tight tabular-nums ${alarm ? "text-rose-600" : "text-slate-800"}`}><CountUp value={n} /></div>
               <div className="text-sm font-bold text-slate-800">{x.label}</div>
-              <div className="text-[11px] text-slate-500">{x.key === "late" && t.late_for_me > 0 ? `${t.late_for_me} for you to answer` : x.sub}</div>
+              <div className="text-[11px] text-slate-500">{x.key === "new" && data.as_sub_admin ? "Not opened by Sub Admin yet" : x.key === "late" && t.late_for_me > 0 ? (data.as_sub_admin ? `${t.late_for_me} waiting for Sub Admin's answer` : `${t.late_for_me} for you to answer`) : x.sub}</div>
             </button>
           );
         })}
