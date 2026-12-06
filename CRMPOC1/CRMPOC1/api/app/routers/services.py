@@ -981,8 +981,10 @@ def list_services(
         stmt = stmt.where(ServiceRequest.request_date <= date_to)
     if search:
         like = f"%{search.strip()}%"
+        by_id = [ServiceRequest.id == int(search.strip())] if search.strip().isdigit() and len(search.strip()) < 10 else []
         stmt = stmt.where(
             or_(
+                *by_id,
                 ServiceRequest.request_no.ilike(like),
                 ServiceRequest.customer_name.ilike(like),
                 ServiceRequest.customer_mobile.ilike(like),

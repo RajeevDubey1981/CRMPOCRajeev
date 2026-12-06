@@ -284,17 +284,20 @@ export default function Dashboard() {
   /* load complaint grid */
   const params = useMemo(() => {
     const search = [filters.customer_name, filters.mobile].filter(Boolean).join(" ");
+    const idText = (filters.id || "").trim();
+    const idNumber = /^\d+$/.test(idText) ? parseInt(idText, 10) : undefined;
     return {
       page, per_page: perPage,
-      id:       filters.id ? parseInt(filters.id, 10) : undefined,
-      comp_no:  filters.comp_no  || undefined,
+      id: idNumber,
+      comp_no:  filters.comp_no  || (idText && idNumber === undefined ? idText : undefined),
       search:   search           || undefined,
       status:   filters.status   || undefined,
       query_type: filters.query_type || undefined,
       source:   filters.source   || undefined,
       priority: filters.priority || undefined,
-      date_from:filters.date_from || undefined,
-      date_to:  filters.date_to  || undefined,
+      // an exact ID is found whatever the Registered dates say
+      date_from: idNumber ? undefined : (filters.date_from || undefined),
+      date_to:   idNumber ? undefined : (filters.date_to || undefined),
     };
   }, [page, perPage, filters]);
 

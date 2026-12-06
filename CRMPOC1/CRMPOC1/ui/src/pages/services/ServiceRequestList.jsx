@@ -119,7 +119,7 @@ export default function ServiceRequestList() {
 
       <div className="rounded-lg bg-white p-4 shadow-sm">
         <div className={`grid grid-cols-1 gap-3 ${canFilterByServiceUser ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
-          <input value={filters.search} onChange={(e) => patch("search", e.target.value)} placeholder="Request no / customer / mobile / serial" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <input value={filters.search} onChange={(e) => patch("search", e.target.value)} placeholder="ID / request no / customer / mobile / serial" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
           <select value={filters.status} onChange={(e) => patch("status", e.target.value)} className="rounded-md border border-slate-300 px-3 py-2 text-sm">
             <option value="">All statuses</option>
             {["New","Service Team Review","Admin Review Document","Assigned","Engineer Visit","Serial Verified","Pending Service Approval","Approved for Service","Service In Progress","Completion Pending Approval","Service Completed","Payment Requested","Payment Completed","Closed","Rejected","Cancelled"].map((status) => (

@@ -184,18 +184,21 @@ export default function ComplaintList() {
 
   const params = useMemo(() => {
     const searchParts = [filters.customer_name, filters.mobile].filter(Boolean);
+    const idText = (filters.id || "").trim();
+    const idNumber = /^\d+$/.test(idText) ? parseInt(idText, 10) : undefined;
     return {
       page,
       per_page: perPage,
-      id: filters.id ? parseInt(filters.id, 10) : undefined,
-      comp_no: filters.comp_no || undefined,
+      id: idNumber,
+      comp_no: filters.comp_no || (idText && idNumber === undefined ? idText : undefined),
       search: searchParts.length ? searchParts.join(" ") : undefined,
       status: filters.status || undefined,
       source: filters.source || undefined,
       priority: filters.priority || undefined,
       owner: filters.owner || undefined,
-      date_from: filters.date_from || undefined,
-      date_to: filters.date_to || undefined,
+      // an exact ID is found whatever the Registered dates say
+      date_from: idNumber ? undefined : (filters.date_from || undefined),
+      date_to: idNumber ? undefined : (filters.date_to || undefined),
     };
   }, [page, perPage, filters]);
 
