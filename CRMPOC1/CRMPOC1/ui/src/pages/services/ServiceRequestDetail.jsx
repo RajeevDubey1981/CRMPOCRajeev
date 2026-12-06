@@ -24,6 +24,7 @@ import ServiceUnitAssignmentPanel from "./ServiceUnitAssignmentPanel.jsx";
 import EngineerUnitWorkflowPanel from "./EngineerUnitWorkflowPanel.jsx";
 import { engineerIdsMatch, formatEngineerOptionLabel, ENGINEER_ASSIGNMENT_HINT } from "../../utils/engineerAssignment.js";
 import EngineerSelect from "../../components/EngineerSelect.jsx";
+import RejectAndHistory from "../../components/RejectAndHistory.jsx";
 import { fmtIST } from "../../utils/time.js";
 
 const PAYMENT_TYPES = ["Cash", "UPI"];
@@ -594,6 +595,9 @@ export default function ServiceRequestDetail() {
             Service Request <span className="whitespace-nowrap font-mono text-lg text-slate-500">{service.request_no}</span>
             <StatusBadge value={service.status} />
           </h1>
+          <div className="mt-2">
+            <RejectAndHistory kind="services" id={service.id} label={service.request_no} status={service.status} rejectedAt={service.rejected_at} role={role} onRejected={load} />
+          </div>
           {(service.customer_mobile || service.customer_address) && (
             <div className="mt-2 flex gap-2 md:hidden">
               {service.customer_mobile && (

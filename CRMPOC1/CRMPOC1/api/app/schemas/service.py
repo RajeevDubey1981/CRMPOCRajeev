@@ -549,6 +549,8 @@ class ServiceOut(BaseModel):
     requires_documents: bool
     ask_for_documents: bool
     document_request_sent_at: datetime | None
+    rejected_at: datetime | None = None
+    doc_expires_at: datetime | None = None
     document_access_token: str | None
     upload_url: str | None = None
     customer_identified_at: datetime | None
@@ -646,3 +648,9 @@ class ServiceSummary(BaseModel):
     completed: int
     closed: int
     unread_notifications: int = 0
+
+
+class ServiceRejectIn(BaseModel):
+    reason: str
+    remarks: str
+    customer_text: str | None = None

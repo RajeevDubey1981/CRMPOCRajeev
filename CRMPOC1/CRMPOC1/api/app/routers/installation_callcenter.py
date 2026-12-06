@@ -210,6 +210,10 @@ def search_orders_for_installation(
 
 
 def _reject_if_expired(inst: InstallationRequest) -> None:
+    if inst.rejected_at is not None or inst.document_expired_notified_at is not None:
+        from app.services.service_closure import EXPIRED_MESSAGE, CLOSED_MESSAGE
+
+        raise HTTPException(status.HTTP_410_GONE, EXPIRED_MESSAGE if inst.document_expired_notified_at is not None else CLOSED_MESSAGE)
     expires_at = inst.document_access_token_expires_at
     if expires_at is None:
         return

@@ -262,6 +262,7 @@ class InstallationOut(BaseModel):
     complaint_no: str | None = None
     document_upload_url: str | None = None
     document_request_sent_at: datetime | None = None
+    rejected_at: datetime | None = None
     order_verified_at: datetime | None = None
     engineer_entered_serial_no: str | None = None
     engineer_entered_serial_no_2: str | None = None

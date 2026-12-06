@@ -690,6 +690,9 @@ def after_service_approval(
     service.document_request_sent_at = service.status_date or datetime.now(timezone.utc)
     service.status = "Admin Review Document"
     service.status_date = service.document_request_sent_at
+    from app.services.service_closure import start_document_window
+
+    start_document_window(service)
     db.commit()
     db.refresh(service)
 

@@ -638,7 +638,7 @@ def send_document_upload_link_email(
         "Dear Sir/Madam,\n\n"
         "Greetings from INDcool!\n\n"
         f"Your Ticket ID: {ticket}\n\n"
-        "We kindly request you to share the following documents within 24 hours for warranty validation:\n\n"
+        "We kindly request you to share the following documents within 48 hours for warranty validation:\n\n"
         f"{document_lines}\n\n"
         "To upload the required documents, please click the link below:\n"
         f"Upload Documents: {upload_url}\n\n"

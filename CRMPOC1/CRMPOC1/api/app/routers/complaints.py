@@ -78,6 +78,8 @@ from app.services.engineer_service_scope import engineer_visible_complaint_filte
 from app.services.workflow_notifications import notify_engineer_complaint_assigned
 from app.services.serial_history import EVENT_TYPES, create_serial_history_event
 
+from app.services.service_closure import start_document_window
+
 router = APIRouter(prefix="/api/complaints", tags=["complaints"])
 
 
@@ -1509,8 +1511,11 @@ def request_customer_documents(
     if not is_resend or not service.document_access_token:
         # first send: fresh token (unchanged behaviour); resend keeps the link the customer already has
         service.document_access_token = _generate_service_access_token()
+    if service.rejected_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The service request of this complaint was rejected and is closed. Register a new complaint.")
     service.ask_for_documents = True
     service.document_request_sent_at = datetime.now(timezone.utc)
+    start_document_window(service)
     db.add(
         ComplaintStatusLog(
             complaint_id=complaint.id,

@@ -16,6 +16,7 @@ import EngineerOrderSerialEditor from "../../components/installations/EngineerOr
 import SerialReviewPanel from "../../components/installations/SerialReviewPanel.jsx";
 import { toDownloadUrl } from "../../utils/downloadUrl.js";
 import { fmtIST } from "../../utils/time.js";
+import RejectAndHistory from "../../components/RejectAndHistory.jsx";
 
 function fmt(value) {
   return value ? fmtIST(value, "String") : "-";
@@ -278,6 +279,9 @@ export default function InstallationDetail() {
             Installation Request #{installation.id}
             <StatusBadge value={installation.status} />
           </h1>
+          <div className="mt-2">
+            <RejectAndHistory kind="installations" id={installation.id} label={`INST-${installation.id}`} status={installation.status} rejectedAt={installation.rejected_at} role={user?.role} onRejected={load} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {canEdit && (

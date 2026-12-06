@@ -150,6 +150,10 @@ def ensure_runtime_masters() -> None:
 
     start_query_runner()
 
+    from app.services.service_closure import start_document_window_runner
+
+    start_document_window_runner()
+
 
 @app.get("/health")
 def health():

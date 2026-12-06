@@ -66,6 +66,7 @@ class InstallationRequest(Base, TimestampMixin):
     # in routers/complaints.py and installation_callcenter.py, and scripts/send_upload_link_reminders.py
     # for the two follow-up reminders + the expired notice sent before/after this.
     document_access_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # rejected for good
     document_reminder_1_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     document_reminder_2_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     document_expired_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

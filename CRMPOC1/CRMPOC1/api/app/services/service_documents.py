@@ -360,7 +360,7 @@ def order_workflow_unlocked(db: Session, service: ServiceRequest) -> bool:
 
 def sync_document_workflow_status(db: Session, service: ServiceRequest) -> bool:
     """Align service status with customer document upload/review state."""
-    if not document_workflow_active(service):
+    if service.rejected_at is not None or not document_workflow_active(service):
         return False
     latest = latest_customer_documents_by_type(db, service.id)
     if not latest:

@@ -39,6 +39,7 @@ from app.models.user import User
 from app.models.vendor import Vendor
 from app.schemas.serial import SerialLookup
 from app.schemas.service import (
+    ServiceRejectIn,
     SERVICE_STATUSES,
     ServiceApprovalIn,
     ServiceRecommendIn,
@@ -92,6 +93,7 @@ from app.schemas.service import (
 )
 from app.services.email_bounce import bounce_info, bounced_map
 from app.services.engineer_service_scope import engineer_visible_service_filter
+from app.services import service_closure
 from app.services.email_service import (
     send_document_upload_link_email,
     send_service_request_acknowledgment_email,
@@ -200,7 +202,19 @@ from app.services.payment_approval_workflow import (
 from app.services.pending_action_sync import sync_service_pending_actions
 from app.services.ledger_events import post_job_payout
 
-router = APIRouter(prefix="/api/services", tags=["services"])
+
+
+def _block_changes_to_rejected(request: Request, db: Session = Depends(get_db)) -> None:
+    """A rejected request is closed for good: it can be read, never changed."""
+    service_id = str(request.path_params.get("service_id") or "")
+    if request.method in {"GET", "HEAD", "OPTIONS"} or not service_id.isdigit() or request.url.path.endswith("/reject"):
+        return
+    row = db.get(ServiceRequest, int(service_id))
+    if row is not None and row.rejected_at is not None and not (request.method == "DELETE"):
+        raise HTTPException(status.HTTP_409_CONFLICT, service_closure.CLOSED_MESSAGE)
+
+
+router = APIRouter(prefix="/api/services", tags=["services"], dependencies=[Depends(_block_changes_to_rejected)])
 
 SERVICE_STATUS_FLOW = {
     "New": {"Service Team Review", "Admin Review Document", "Cancelled"},
@@ -826,6 +840,8 @@ def _hydrate_service(db: Session, service: ServiceRequest, user: User | None = N
         requires_documents=service.requires_documents,
         ask_for_documents=service.ask_for_documents,
         document_request_sent_at=service.document_request_sent_at,
+        rejected_at=service.rejected_at,
+        doc_expires_at=service.doc_expires_at,
         document_access_token=service.document_access_token,
         upload_url=build_public_upload_url(service.document_access_token) if service.document_access_token else None,
         customer_identified_at=service.customer_identified_at,
@@ -3748,6 +3764,77 @@ def update_service_status(
     return _hydrate_service(db, service, user=user)
 
 
+def _can_reject(user: User) -> bool:
+    return canonical_role_key(user.role) in {"admin", "service_manager"}
+
+
+@router.get("/lookup/reject-reasons")
+def reject_reasons(user: User = Depends(get_current_user)):
+    return {"allowed": _can_reject(user), "reasons": [{"code": k, "label": v[0], "customer_text": v[1]} for k, v in service_closure.REJECT_REASONS.items()]}
+
+
+@router.post("/{service_id}/reject", response_model=ServiceOut)
+def reject_service_request(service_id: int, body: ServiceRejectIn, background_tasks: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    service = _load_visible_service(db, service_id, user)
+    if not _can_reject(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin or Service Manager can reject a service request")
+    if service.rejected_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This service request is already rejected")
+    if service.status in service_closure.NOT_REJECTABLE:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A request in '{service.status}' cannot be rejected")
+    reason = service_closure.REJECT_REASONS.get(body.reason)
+    if reason is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a reason")
+    remarks = body.remarks.strip()
+    if len(remarks) < 10:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write remarks of at least 10 characters")
+    label, customer_text = reason
+    if body.reason == "other":
+        customer_text = (body.customer_text or "").strip()
+        if len(customer_text) < 10:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write the sentence the customer will read")
+    old_status = service_closure.mark_rejected(db, service)
+    _log_status(db, service, action="Rejected", user=user, old_status=old_status, new_status=service.status,
+                remarks=f"{label}: {remarks}", metadata={"reason": body.reason, "customer_text": customer_text})
+    email = (service.customer_email or "").strip()
+    complaint = db.get(Complaint, service.complaint_id) if service.complaint_id else None
+    if email:
+        raised = service.request_date.strftime("%d/%m/%Y") if service.request_date else "-"
+        background_tasks.add_task(service_closure.send_rejection_mail, email, service.customer_name, service.request_no,
+                                  complaint.comp_no if complaint else None, raised, customer_text)
+    _log_status(db, service, action="Rejection mail queued for customer" if email else "No customer email: rejection mail not sent",
+                user=user, old_status=service.status, new_status=service.status, remarks=email or None)
+    db.commit()
+    db.refresh(service)
+    return _hydrate_service(db, service, user=user)
+
+
+@router.get("/{service_id}/audit")
+def service_audit(service_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Everything that ever happened to this request and its complaint, newest first."""
+    service = _load_visible_service(db, service_id, user)
+    complaint = db.get(Complaint, service.complaint_id) if service.complaint_id else None
+    entries = [{"source": "Service request", "ref": service.request_no, "action": row.action, "old_status": row.old_status,
+                "new_status": row.new_status, "by": _user_name(db, row.performed_by) or row.performed_role or "System",
+                "role": row.performed_role, "remarks": row.remarks, "at": row.created_at}
+               for row in db.scalars(select(ServiceStatusLog).where(ServiceStatusLog.service_request_id == service.id))]
+    if complaint is not None:
+        entries += [{"source": "Complaint", "ref": complaint.comp_no, "action": row.action_taken or "Updated", "old_status": row.old_status,
+                     "new_status": row.new_status, "by": _user_name(db, row.changed_by) or "System", "role": None,
+                     "remarks": row.remark, "at": row.changed_at}
+                    for row in db.scalars(select(ComplaintStatusLog).where(ComplaintStatusLog.complaint_id == complaint.id))]
+    entries.sort(key=lambda e: e["at"].replace(tzinfo=None) if e["at"] else datetime.min, reverse=True)
+    earlier = []
+    mobile = (service.customer_mobile or "").strip()
+    if mobile:
+        earlier = [{"id": row.id, "request_no": row.request_no, "rejected_at": row.rejected_at}
+                   for row in db.scalars(select(ServiceRequest).where(
+                       ServiceRequest.customer_mobile == mobile, ServiceRequest.rejected_at.is_not(None),
+                       ServiceRequest.id < service.id, ServiceRequest.deleted_at.is_(None)).order_by(desc(ServiceRequest.id)).limit(10))]
+    return {"request_no": service.request_no, "complaint_no": complaint.comp_no if complaint else None,
+            "customer_name": service.customer_name, "status": service.status, "entries": entries, "earlier_rejected": earlier}
+
+
 @router.get("/{service_id}/history", response_model=list[ServiceHistoryEntry])
 def service_history(service_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     service = _load_visible_service(db, service_id, user)
@@ -3888,6 +3975,7 @@ def resend_document_upload_link(
     _ensure_document_access_token(service)
     if not service.document_request_sent_at:
         service.document_request_sent_at = _now()
+    service_closure.start_document_window(service)
     upload_url = build_public_upload_url(service.document_access_token)
     required_documents = _customer_document_types(db, service)
     order = db.get(Order, service.order_id) if service.order_id else None
@@ -3925,6 +4013,7 @@ def request_documents(
     service.document_access_token = _generate_access_token()
     service.ask_for_documents = True
     service.document_request_sent_at = _now()
+    service_closure.start_document_window(service)
     upload_url = build_public_upload_url(service.document_access_token)
     required_documents = _customer_document_types(db, service)
     order = db.get(Order, service.order_id) if service.order_id else None
@@ -3951,6 +4040,9 @@ def public_upload_context(token: str, db: Session = Depends(get_db)):
     service = db.scalar(select(ServiceRequest).where(ServiceRequest.document_access_token == token, ServiceRequest.deleted_at.is_(None)))
     if service is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Upload link not found")
+    blocked = service_closure.upload_block_reason(db, service)
+    if blocked:
+        raise HTTPException(status.HTTP_410_GONE, blocked)
     order = db.get(Order, service.order_id) if service.order_id else None
     return ServicePublicDocumentContext(
         service_request_id=service.id,
@@ -3979,6 +4071,9 @@ async def public_upload(
     service = db.scalar(select(ServiceRequest).where(ServiceRequest.document_access_token == token, ServiceRequest.deleted_at.is_(None)))
     if service is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Upload link not found")
+    blocked = service_closure.upload_block_reason(db, service)
+    if blocked:
+        raise HTTPException(status.HTTP_410_GONE, blocked)
     _validate_customer_document_upload(document_type, file)
     if serial_no and serial_no.strip() and not (service.serial_no or "").strip():
         _apply_customer_serial_to_service(db, service, serial_no)

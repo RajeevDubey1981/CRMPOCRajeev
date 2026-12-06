@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from app.services.role_access import role_key as canonical_role_key, engineer_role_filter
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Request, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.orm import Session
@@ -83,7 +83,19 @@ from app.services.payment_approval_workflow import (
     resolve_payment_stage_actions,
 )
 
-router = APIRouter(prefix="/api/installations", tags=["installations"])
+
+
+def _block_changes_to_rejected(request: Request, db: Session = Depends(get_db)) -> None:
+    """A rejected request is closed for good: it can be read, never changed."""
+    installation_id = str(request.path_params.get("installation_id") or "")
+    if request.method not in {"POST", "PUT", "PATCH"} or not installation_id.isdigit() or request.url.path.endswith("/reject"):
+        return
+    row = db.get(InstallationRequest, int(installation_id))
+    if row is not None and row.rejected_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This installation request was rejected and is closed. A new request has to be registered.")
+
+
+router = APIRouter(prefix="/api/installations", tags=["installations"], dependencies=[Depends(_block_changes_to_rejected)])
 
 STATUSES = [
     "Pending", "Document Requested", "Admin Review Document", "Order Verified",
@@ -360,7 +372,7 @@ def _hydrate(db: Session, inst: InstallationRequest, viewer: User | None = None)
             "payment_type_paid", "payment_recorded_at", "payment_recorded_by",
             "payment_approval_status", "payment_approval_stage", "payment_approval_stage_label",
             "payment_approval_step", "payment_approval_total_steps", "payment_next_approver_role",
-            "document_request_sent_at", "order_verified_at",
+            "document_request_sent_at", "order_verified_at", "rejected_at",
             "engineer_entered_serial_no", "engineer_entered_serial_no_2", "serial_verified_at", "serial_review_note",
             "admin_billing_type", "admin_approval_remark", "admin_approved_at",
             "engineer_site_remarks", "engineer_serials_submitted_at",
@@ -2094,3 +2106,81 @@ def delete_installation(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot delete this installation request")
     db.delete(inst)
     db.commit()
+
+
+@router.post("/{installation_id}/reject", response_model=InstallationOut)
+def reject_installation_request(
+    installation_id: int,
+    background_tasks: BackgroundTasks,
+    body: dict,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    from app.services import service_closure
+
+    inst = _load_visible(db, user, installation_id)
+    if canonical_role_key(user.role) not in {"admin", "service_manager"}:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin or Service Manager can reject an installation request")
+    if inst.rejected_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This installation request is already rejected")
+    if inst.status in service_closure.INSTALL_NOT_REJECTABLE:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"A request in '{inst.status}' cannot be rejected")
+    code = str(body.get("reason") or "")
+    reason = service_closure.REJECT_REASONS.get(code)
+    if reason is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a reason")
+    remarks = str(body.get("remarks") or "").strip()
+    if len(remarks) < 10:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write remarks of at least 10 characters")
+    label, customer_text = reason
+    if code == "other":
+        customer_text = str(body.get("customer_text") or "").strip()
+        if len(customer_text) < 10:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write the sentence the customer will read")
+    old_status = service_closure.mark_installation_rejected(db, inst)
+    log_installation_action(db, inst, action="Rejected", user=user, old_status=old_status, new_status=inst.status,
+                            remarks=f"{label}: {remarks}", metadata={"reason": code, "customer_text": customer_text})
+    email = (inst.customer_email or "").strip()
+    if email:
+        complaint = db.get(Complaint, inst.complaint_id) if inst.complaint_id else None
+        raised = inst.created_at.strftime("%d/%m/%Y") if inst.created_at else "-"
+        background_tasks.add_task(service_closure.send_rejection_mail, email, inst.customer_name, f"INST-{inst.id}",
+                                  complaint.comp_no if complaint else None, raised, customer_text, "installation")
+    log_installation_action(db, inst, action="Rejection mail queued for customer" if email else "No customer email: rejection mail not sent",
+                            user=user, remarks=email or None)
+    db.commit()
+    db.refresh(inst)
+    return InstallationOut(**_hydrate(db, inst, viewer=user))
+
+
+@router.get("/{installation_id}/audit")
+def installation_audit(installation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Everything that ever happened to this installation request and its complaint, newest first."""
+    from app.models.complaint import ComplaintStatusLog
+    from app.models.installation import InstallationStatusLog
+
+    inst = _load_visible(db, user, installation_id)
+
+    def name(user_id):
+        row = db.get(User, user_id) if user_id else None
+        return row.name if row else None
+
+    complaint = db.get(Complaint, inst.complaint_id) if inst.complaint_id else None
+    ref = f"INST-{inst.id}"
+    entries = [{"source": "Installation", "ref": ref, "action": row.action, "old_status": row.old_status, "new_status": row.new_status,
+                "by": name(row.performed_by) or row.performed_role or "System", "role": row.performed_role, "remarks": row.remarks, "at": row.created_at}
+               for row in db.scalars(select(InstallationStatusLog).where(InstallationStatusLog.installation_request_id == inst.id))]
+    if complaint is not None:
+        entries += [{"source": "Complaint", "ref": complaint.comp_no, "action": row.action_taken or "Updated", "old_status": row.old_status,
+                     "new_status": row.new_status, "by": name(row.changed_by) or "System", "role": None, "remarks": row.remark, "at": row.changed_at}
+                    for row in db.scalars(select(ComplaintStatusLog).where(ComplaintStatusLog.complaint_id == complaint.id))]
+    entries.sort(key=lambda e: e["at"].isoformat()[:19] if e["at"] else "", reverse=True)
+    earlier = []
+    mobile = (inst.contact_number or "").strip()
+    if mobile:
+        earlier = [{"id": row.id, "request_no": f"INST-{row.id}", "rejected_at": row.rejected_at}
+                   for row in db.scalars(select(InstallationRequest).where(
+                       InstallationRequest.contact_number == mobile, InstallationRequest.rejected_at.is_not(None), InstallationRequest.id < inst.id
+                   ).order_by(InstallationRequest.id.desc()).limit(10))]
+    return {"request_no": ref, "complaint_no": complaint.comp_no if complaint else None, "customer_name": inst.customer_name,
+            "status": inst.status, "entries": entries, "earlier_rejected": earlier}

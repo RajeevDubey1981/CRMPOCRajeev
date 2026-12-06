@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 
 import { servicesApi } from "../api/services.js";
 import { fmtIST } from "../utils/time.js";
+import RejectAndHistory from "./RejectAndHistory.jsx";
 
 // Loud banner for the service manager: service requests a service user has handed back and nobody has
 // picked up again yet. It is hidden when there are none (and for roles that cannot see the filter).
 export default function ReturnedServicesAlert() {
   const [data, setData] = useState({ total: 0, items: [] });
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -19,7 +21,7 @@ export default function ReturnedServicesAlert() {
     load();
     const timer = setInterval(load, 60000);
     return () => { active = false; clearInterval(timer); };
-  }, []);
+  }, [version]);
 
   if (!data.total) return null;
 
@@ -57,9 +59,12 @@ export default function ReturnedServicesAlert() {
                 {s.returned_reason ? <span>: &ldquo;{s.returned_reason}&rdquo;</span> : null}
               </div>
             </div>
-            <Link to={`/services/${s.id}`} className="shrink-0 rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-rose-700">
-              Reassign
-            </Link>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <RejectAndHistory kind="services" id={s.id} label={s.request_no} status={s.status} onRejected={() => setVersion((v) => v + 1)} />
+              <Link to={`/services/${s.id}`} className="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-rose-700">
+                Reassign
+              </Link>
+            </div>
           </li>
         ))}
       </ul>

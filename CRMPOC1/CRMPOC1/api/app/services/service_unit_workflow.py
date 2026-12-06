@@ -134,6 +134,8 @@ def payment_requests_for_service(db: Session, service_id: int) -> dict[int, Serv
 
 def sync_aggregate_service_status(db: Session, service: ServiceRequest) -> None:
     """Derive parent service request status from per-unit statuses."""
+    if service.rejected_at is not None:
+        return
     units = list_work_units(db, service.id)
     if not units:
         return

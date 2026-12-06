@@ -47,6 +47,11 @@ class ServiceRequest(Base, TimestampMixin, SoftDeleteMixin):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completion_code: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # rejected for good
+    doc_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    doc_reminder1_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    doc_reminder2_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    doc_expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ServiceStatusLog(Base):
