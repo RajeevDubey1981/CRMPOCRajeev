@@ -94,6 +94,7 @@ from app.schemas.service import (
 from app.services.email_bounce import bounce_info, bounced_map
 from app.services.engineer_service_scope import engineer_visible_service_filter
 from app.services import service_closure
+from app.services.phone_search import mobile_matches
 from app.services.email_service import (
     send_document_upload_link_email,
     send_service_request_acknowledgment_email,
@@ -988,6 +989,8 @@ def list_services(
                 ServiceRequest.request_no.ilike(like),
                 ServiceRequest.customer_name.ilike(like),
                 ServiceRequest.customer_mobile.ilike(like),
+                *([mobile_matches(ServiceRequest.customer_mobile, search)] if mobile_matches(ServiceRequest.customer_mobile, search) is not None else []),
+                ServiceRequest.customer_email.ilike(like),
                 ServiceRequest.serial_no.ilike(like),
             )
         )

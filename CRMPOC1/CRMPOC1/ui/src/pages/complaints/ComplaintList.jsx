@@ -137,7 +137,7 @@ export default function ComplaintList() {
   const [err, setErr]                   = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false); // phones: the long filter form starts folded away
   const [filters, setFilters]           = useState({
-    id: "", comp_no: "", customer_name: "", status: "",
+    id: "", comp_no: "", customer_name: "", email: "", status: "",
     mobile: "", source: "", date_from: "", date_to: "", priority: "", owner: "",
   });
   const [page, setPage]                 = useState(1);
@@ -183,7 +183,6 @@ export default function ComplaintList() {
   }, [filters.date_from, filters.date_to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const params = useMemo(() => {
-    const searchParts = [filters.customer_name, filters.mobile].filter(Boolean);
     const idText = (filters.id || "").trim();
     const idNumber = /^\d+$/.test(idText) ? parseInt(idText, 10) : undefined;
     return {
@@ -191,7 +190,9 @@ export default function ComplaintList() {
       per_page: perPage,
       id: idNumber,
       comp_no: filters.comp_no || (idText && idNumber === undefined ? idText : undefined),
-      search: searchParts.length ? searchParts.join(" ") : undefined,
+      customer_name: filters.customer_name || undefined,
+      mobile: filters.mobile || undefined,
+      email: filters.email || undefined,
       status: filters.status || undefined,
       source: filters.source || undefined,
       priority: filters.priority || undefined,
@@ -222,7 +223,7 @@ export default function ComplaintList() {
   }
 
   function resetFilters() {
-    setFilters({ id: "", comp_no: "", customer_name: "", status: "", mobile: "", source: "", date_from: "", date_to: "", priority: "", owner: "" });
+    setFilters({ id: "", comp_no: "", customer_name: "", email: "", status: "", mobile: "", source: "", date_from: "", date_to: "", priority: "", owner: "" });
     setPage(1);
   }
 
@@ -491,6 +492,7 @@ export default function ComplaintList() {
               </select>
             </div>
             <FilterField label="Customer Mobile Number" value={filters.mobile} onChange={(v) => patch("mobile", v)} placeholder="Mobile" />
+            <FilterField label="Customer Email" value={filters.email} onChange={(v) => patch("email", v)} placeholder="Email" />
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Select Created By

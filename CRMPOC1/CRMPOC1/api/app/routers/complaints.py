@@ -80,6 +80,8 @@ from app.services.serial_history import EVENT_TYPES, create_serial_history_event
 
 from app.services.service_closure import start_document_window
 
+from app.services.phone_search import mobile_matches
+
 router = APIRouter(prefix="/api/complaints", tags=["complaints"])
 
 
@@ -810,6 +812,9 @@ def list_complaints(
     status_filter: Literal[STATUSES] | None = Query(None, alias="status"),  # type: ignore[valid-type]
     query_type: Literal[QUERY_TYPES] | None = None,  # type: ignore[valid-type]
     search: str | None = None,
+    customer_name: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
     id: int | None = None,
     comp_no: str | None = None,
     source: str | None = None,
@@ -850,6 +855,15 @@ def list_complaints(
                 Complaint.customer_email.ilike(like),
             )
         )
+    if customer_name and customer_name.strip():
+        like_name = f"%{customer_name.strip()}%"
+        # an email typed into the name box still finds the customer
+        stmt = stmt.where(or_(Complaint.customer_name.ilike(like_name), Complaint.customer_email.ilike(like_name)))
+    if mobile and mobile.strip():
+        cond = mobile_matches(Complaint.customer_mobile, mobile)
+        stmt = stmt.where(cond if cond is not None else Complaint.customer_mobile.ilike(f"%{mobile.strip()}%"))
+    if email and email.strip():
+        stmt = stmt.where(Complaint.customer_email.ilike(f"%{email.strip()}%"))
     if source:
         stmt = stmt.where(Complaint.source == source)
     if owner and can_assign_service_desk_user(user):
@@ -1024,6 +1038,9 @@ def export_csv(
     status_filter: Literal[STATUSES] | None = Query(None, alias="status"),  # type: ignore[valid-type]
     query_type: Literal[QUERY_TYPES] | None = None,  # type: ignore[valid-type]
     search: str | None = None,
+    customer_name: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
     db: Session = Depends(get_db),
@@ -1056,6 +1073,14 @@ def export_csv(
                 ),
             )
         )
+    if customer_name and customer_name.strip():
+        like_name = f"%{customer_name.strip()}%"
+        stmt = stmt.where(or_(Complaint.customer_name.ilike(like_name), Complaint.customer_email.ilike(like_name)))
+    if mobile and mobile.strip():
+        cond = mobile_matches(Complaint.customer_mobile, mobile)
+        stmt = stmt.where(cond if cond is not None else Complaint.customer_mobile.ilike(f"%{mobile.strip()}%"))
+    if email and email.strip():
+        stmt = stmt.where(Complaint.customer_email.ilike(f"%{email.strip()}%"))
     if date_from:
         stmt = stmt.where(Complaint.comp_date >= date_from)
     if date_to:

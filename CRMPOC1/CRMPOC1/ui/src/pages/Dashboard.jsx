@@ -181,7 +181,7 @@ export default function Dashboard() {
   const [gridErr, setGridErr]       = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false); // phones: the long filter form starts folded away
   const [filters, setFilters]       = useState({
-    id: "", comp_no: "", customer_name: "", status: "",
+    id: "", comp_no: "", customer_name: "", email: "", status: "",
     query_type: "", service_type: "", mobile: "", source: "", date_from: "", date_to: "", priority: "",
   });
   const [page, setPage]     = useState(1);
@@ -283,14 +283,15 @@ export default function Dashboard() {
 
   /* load complaint grid */
   const params = useMemo(() => {
-    const search = [filters.customer_name, filters.mobile].filter(Boolean).join(" ");
     const idText = (filters.id || "").trim();
     const idNumber = /^\d+$/.test(idText) ? parseInt(idText, 10) : undefined;
     return {
       page, per_page: perPage,
       id: idNumber,
       comp_no:  filters.comp_no  || (idText && idNumber === undefined ? idText : undefined),
-      search:   search           || undefined,
+      customer_name: filters.customer_name || undefined,
+      mobile:   filters.mobile   || undefined,
+      email:    filters.email    || undefined,
       status:   filters.status   || undefined,
       query_type: filters.query_type || undefined,
       source:   filters.source   || undefined,
@@ -319,7 +320,7 @@ export default function Dashboard() {
     }
   }
   function resetFilters() {
-    setFilters({ id: "", comp_no: "", customer_name: "", status: "", query_type: "", service_type: "", mobile: "", source: "", date_from: "", date_to: "", priority: "" });
+    setFilters({ id: "", comp_no: "", customer_name: "", email: "", status: "", query_type: "", service_type: "", mobile: "", source: "", date_from: "", date_to: "", priority: "" });
     setPage(1);
   }
 
@@ -799,6 +800,7 @@ export default function Dashboard() {
           )}
           {/* Mobile */}
           <Field label="Customer Mobile Number"><input type="text" value={filters.mobile} onChange={e => patch("mobile", e.target.value)} placeholder="Mobile" /></Field>
+          <Field label="Customer Email"><input type="text" value={filters.email} onChange={e => patch("email", e.target.value)} placeholder="Email" /></Field>
           {/* Source */}
           <Field label="Select Created By">
             <select value={filters.source} onChange={e => patch("source", e.target.value)}>
