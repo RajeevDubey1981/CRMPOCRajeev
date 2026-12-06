@@ -2,6 +2,7 @@ import { api } from "./client.js";
 
 export const ordersApi = {
   list: (params) => api.get("/api/orders", { params }).then((r) => r.data),
+  statusCounts: (params) => api.get("/api/orders/status-counts", { params }).then((r) => r.data),
   autocomplete: (params) => api.get("/api/orders/search/autocomplete", { params }).then((r) => r.data),
   get: (id) => api.get(`/api/orders/${id}`).then((r) => r.data),
   create: (body, file) => {

@@ -15,6 +15,17 @@ import { BUYER_TYPES_BY_MARKET, buyerTypeLabel, hasBuyerTypes } from "../../cons
 
 const ORDER_STATUSES = ["Pending", "Shipped", "In Transit", "Delivered", "Returned", "Cancelled"];
 
+// the tiles above the list: each is a status, in its own colour (Pending is red)
+const TILES = [
+  { key: "", label: "Total orders", sub: "all statuses", color: "#334155", tint: "#f1f5f9" },
+  { key: "Pending", label: "Pending", sub: "not shipped yet", color: "#dc2626", tint: "#fef2f2" },
+  { key: "Shipped", label: "Shipped", sub: "left the vendor", color: "#2563eb", tint: "#eff6ff" },
+  { key: "In Transit", label: "In Transit", sub: "on the way", color: "#ea580c", tint: "#fff7ed" },
+  { key: "Delivered", label: "Delivered", sub: "reached the customer", color: "#16a34a", tint: "#f0fdf4" },
+  { key: "Returned", label: "Returned", sub: "came back", color: "#6b7280", tint: "#f3f4f6" },
+];
+const EMPTY_BOXES = { order_id: "", order_no: "", vendor_id: "", mobile: "", email: "" };
+
 const STATUS_BADGE = {
   Pending: "bg-amber-100 text-amber-700",
   Shipped: "bg-indigo-100 text-indigo-700",
@@ -135,6 +146,18 @@ export default function OrderList() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(100);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // the separate search boxes: typing waits for a short pause before it searches
+  const [typed, setTyped] = useState(EMPTY_BOXES);
+  const [boxes, setBoxes] = useState(EMPTY_BOXES);
+  const [vendors, setVendors] = useState([]);
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    const timer = setTimeout(() => { setBoxes(typed); setPage(1); }, 350);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  useEffect(() => { ordersApi.vendors().then((v) => setVendors(Array.isArray(v) ? v : [])).catch(() => setVendors([])); }, []);
+  const idText = boxes.order_id.trim();
+  const idNumber = /^\d+$/.test(idText) ? parseInt(idText, 10) : undefined;
 
   const params = useMemo(() => ({
     page,
@@ -145,7 +168,21 @@ export default function OrderList() {
     date_to: filters.date_to || undefined,
     market: filters.market || undefined,
     csd_tier: filters.csd_tier || undefined,
-  }), [page, perPage, filters.status, filters.date_from, filters.date_to, filters.market, filters.csd_tier, activeSearch]);
+    order_id: idNumber,
+    // text typed into the ID box that is not a number is looked up as an order number
+    order_no: boxes.order_no.trim() || (idText && idNumber === undefined ? idText : undefined),
+    vendor_id: boxes.vendor_id || undefined,
+    mobile: boxes.mobile.trim() || undefined,
+    email: boxes.email.trim() || undefined,
+  }), [page, perPage, filters.status, filters.date_from, filters.date_to, filters.market, filters.csd_tier, activeSearch, boxes, idNumber, idText]);
+
+  // the tiles follow every filter except the status itself, so a tile equals the rows shown when it is pressed
+  useEffect(() => {
+    const { page: _p, per_page: _pp, status: _s, ...rest } = params;
+    let active = true;
+    ordersApi.statusCounts(rest).then((c) => { if (active) setCounts(c); }).catch(() => { if (active) setCounts(null); });
+    return () => { active = false; };
+  }, [params.search, params.date_from, params.date_to, params.market, params.csd_tier, params.order_id, params.order_no, params.vendor_id, params.mobile, params.email, data.total]);
 
   async function load() {
     const requestId = ++listRequestRef.current;
@@ -202,6 +239,11 @@ export default function OrderList() {
       date_to: filters.date_to || undefined,
       market: filters.market || undefined,
       csd_tier: filters.csd_tier || undefined,
+      order_id: params.order_id,
+      order_no: params.order_no,
+      vendor_id: params.vendor_id,
+      mobile: params.mobile,
+      email: params.email,
     });
     const token = localStorage.getItem("indcool_token");
     const requestUrl = url.startsWith("http") ? url : `${window.location.origin}${url}`;
@@ -243,6 +285,29 @@ export default function OrderList() {
         </div>
       </div>
 
+      {counts && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {TILES.map((t) => {
+            const value = t.key ? counts.counts?.[t.key] ?? 0 : counts.total;
+            const on = filters.status === t.key;
+            return (
+              <button
+                key={t.label}
+                type="button"
+                onClick={() => applyStatus(on ? "" : t.key)}
+                className="rounded-xl border-2 bg-white p-3 text-left shadow-sm transition hover:shadow-md"
+                style={{ borderTop: `5px solid ${t.color}`, borderColor: on ? t.color : undefined, backgroundColor: on ? t.tint : undefined }}
+                aria-pressed={on}
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{t.label}</div>
+                <div className="text-2xl font-extrabold leading-tight" style={{ color: t.color }}>{value}</div>
+                <div className="text-[11px] text-slate-500">{t.sub}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="rounded-lg bg-white p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <OrderSearchBar
@@ -263,6 +328,16 @@ export default function OrderList() {
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <input value={typed.order_id} onChange={(e) => setTyped((b) => ({ ...b, order_id: e.target.value }))} placeholder="Order ID" aria-label="Order ID" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <input value={typed.order_no} onChange={(e) => setTyped((b) => ({ ...b, order_no: e.target.value }))} placeholder="Order no / GeM no" aria-label="Order number" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <select value={typed.vendor_id} onChange={(e) => setTyped((b) => ({ ...b, vendor_id: e.target.value }))} aria-label="Vendor" className="rounded-md border border-slate-300 px-3 py-2 text-sm">
+            <option value="">All vendors</option>
+            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name_of_firm || v.name}</option>)}
+          </select>
+          <input value={typed.mobile} onChange={(e) => setTyped((b) => ({ ...b, mobile: e.target.value }))} placeholder="Customer mobile" aria-label="Customer mobile" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <input value={typed.email} onChange={(e) => setTyped((b) => ({ ...b, email: e.target.value }))} placeholder="Customer email" aria-label="Customer email" className="rounded-md border border-slate-300 px-3 py-2 text-sm" />
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
           <select

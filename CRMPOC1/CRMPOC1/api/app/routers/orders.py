@@ -55,6 +55,7 @@ from app.schemas.order import (
     OrderVendorLineItemsReplace,
 )
 from app.services.file_service import save_upload
+from app.services.phone_search import mobile_matches
 from app.services.order_rules import contact_error, order_rule_errors, vendor_transition_error
 from app.services.permissions import can_act_on
 from app.services.order_installation_policy import require_order_installation, sync_order_installation_policy
@@ -219,10 +220,25 @@ def _apply_order_search_filter(stmt, search: str | None):
             Order.order_no.ilike(like),
             Order.oem_bill_no.ilike(like),
             Order.customer_name.ilike(like),
+            Order.customer_email.ilike(like),
             Vendor.vendor_code.ilike(like),
             Vendor.name_of_firm.ilike(like),
         )
     )
+
+
+def _apply_order_box_filters(stmt, order_id: int | None, order_no: str | None, mobile: str | None, email: str | None):
+    """The separate boxes of the order list: ID, order no, mobile (as typed, with +91 or spaces) and email."""
+    if order_id is not None:
+        stmt = stmt.where(Order.id == order_id)
+    if order_no and order_no.strip():
+        stmt = stmt.where(Order.order_no.ilike(f"%{order_no.strip()}%"))
+    if mobile and mobile.strip():
+        cond = mobile_matches(Order.customer_contact, mobile)
+        stmt = stmt.where(cond if cond is not None else Order.customer_contact.ilike(f"%{mobile.strip()}%"))
+    if email and email.strip():
+        stmt = stmt.where(Order.customer_email.ilike(f"%{email.strip()}%"))
+    return stmt
 
 
 def _autocomplete_rank_expressions(query: str):
@@ -1064,6 +1080,11 @@ def export_csv(
     search: str | None = None,
     market: str | None = None,
     csd_tier: str | None = None,
+    vendor_id: int | None = None,
+    order_id: int | None = None,
+    order_no: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
     db: Session = Depends(get_db),
@@ -1086,7 +1107,11 @@ def export_csv(
         stmt = stmt.where(Order.market == market)
     stmt = _apply_csd_tier_filter(stmt, market, csd_tier)
     stmt = _apply_order_search_filter(stmt, search)
-    stmt = registered_between(stmt, Order.created_at, date_from, date_to)
+    if vendor_id:
+        stmt = stmt.where(Order.vendor_id == vendor_id)
+    stmt = _apply_order_box_filters(stmt, order_id, order_no, mobile, email)
+    if order_id is None:
+        stmt = registered_between(stmt, Order.created_at, date_from, date_to)
     if user.role == "vendor" and not vendor_ids:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Orders not found")
     stmt = stmt.order_by(desc(Order.created_at))
@@ -1125,6 +1150,52 @@ def export_csv(
 # Collection endpoints
 # ---------------------------------------------------------------------------
 
+@router.get("/status-counts")
+def status_counts(
+    search: str | None = None,
+    vendor_id: int | None = None,
+    market: str | None = None,
+    csd_tier: str | None = None,
+    order_id: int | None = None,
+    order_no: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The tiles above the order list: how many orders are in each status, for the same filters as the list
+    (everything except the status itself), so a tile always equals the rows the list shows when it is pressed."""
+    empty = {"total": 0, "counts": {s: 0 for s in ORDER_STATUSES}}
+    if not can_act_on(db, user, "orders", "can_view", None):
+        return empty
+    vendor_ids = _vendor_ids_for_user(db, user)
+    if user.role == "vendor" and not vendor_ids:
+        return empty
+    stmt = (
+        select(Order.status, func.count(Order.id))
+        .select_from(Order)
+        .join(Vendor, Order.vendor_id == Vendor.id, isouter=True)
+        .where(Order.deleted_at.is_(None))
+    )
+    stmt = _apply_order_visibility(stmt, user, vendor_ids)
+    if vendor_id:
+        stmt = stmt.where(Order.vendor_id == vendor_id)
+    if market:
+        stmt = stmt.where(Order.market == market)
+    stmt = _apply_csd_tier_filter(stmt, market, csd_tier)
+    stmt = _apply_order_search_filter(stmt, search)
+    stmt = _apply_order_box_filters(stmt, order_id, order_no, mobile, email)
+    if order_id is None:
+        stmt = registered_between(stmt, Order.created_at, date_from, date_to)
+    rows = db.execute(stmt.group_by(Order.status)).all()
+    counts = {s: 0 for s in ORDER_STATUSES}
+    for status_value, n in rows:
+        counts[status_value] = int(n)
+    return {"total": sum(counts.values()), "counts": counts}
+
+
 @router.get("", response_model=OrderListResponse)
 def list_orders(
     page: int = Query(1, ge=1),
@@ -1134,6 +1205,10 @@ def list_orders(
     vendor_id: int | None = None,
     market: str | None = None,
     csd_tier: str | None = None,
+    order_id: int | None = None,
+    order_no: str | None = None,
+    mobile: str | None = None,
+    email: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
     db: Session = Depends(get_db),
@@ -1160,7 +1235,9 @@ def list_orders(
         stmt = stmt.where(Order.market == market)
     stmt = _apply_csd_tier_filter(stmt, market, csd_tier)
     stmt = _apply_order_search_filter(stmt, search)
-    stmt = registered_between(stmt, Order.created_at, date_from, date_to)
+    stmt = _apply_order_box_filters(stmt, order_id, order_no, mobile, email)
+    if order_id is None:  # an exact ID is found whatever the dates say
+        stmt = registered_between(stmt, Order.created_at, date_from, date_to)
     stmt = stmt.order_by(desc(Order.created_at))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
