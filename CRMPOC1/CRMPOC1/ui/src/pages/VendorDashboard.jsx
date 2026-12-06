@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { BidStatCard, useVendorBids } from "../components/bids/VendorBidsPanel.jsx";
 import QueriesPanel from "../components/queries/QueriesPanel.jsx";
 import VendorExpenseApprovalsPanel from "../components/vendor/VendorExpenseApprovalsPanel.jsx";
+import VendorExpenseRequestsPanel from "../components/vendor/VendorExpenseRequestsPanel.jsx";
 import VendorApprovalHistoryCard from "../components/vendor/VendorApprovalHistoryCard.jsx";
 import { fmtIST } from "../utils/time.js";
 
@@ -260,6 +261,7 @@ export default function VendorDashboard() {
       </div>
 
       <VendorExpenseApprovalsPanel />
+      <VendorExpenseRequestsPanel />
       <VendorApprovalHistoryCard />
 
       <QueriesPanel />

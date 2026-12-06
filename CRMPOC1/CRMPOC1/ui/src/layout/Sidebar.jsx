@@ -33,6 +33,7 @@ const NAV = [
   { to: "/items/my-requests", label: "My Part Requests", engineerOnly: true },
   { to: "/approvals", label: "Approvals", reviewerOnly: true },
   { to: "/ledger", label: "Accounts", ledgerAccess: true },
+  { to: "/vendor-expenses", label: "Vendor Expenses", expenseApprover: true },
   { to: "/items", label: "Item Masters", module: "items" },
   { to: "/couriers", label: "Courier Masters", module: "couriers" },
   { to: "/orders", label: "Order List", module: "orders" },
@@ -153,6 +154,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onNavigate }) {
     if (item.vendorOnly) return isVendor;
     if (item.engineerOnly) return isEngineer;
     if (item.reviewerOnly) return isServiceReviewer;
+    if (item.expenseApprover) return ["sub_admin", "accounts", "audit", "admin"].includes(canonicalRoleKey(user?.role));
     if (item.ledgerAccess) return canView("vendor_ledger") || canView("engineer_ledger") || canView("ledger_audit") || (!isVendor && !isEngineer && canView("orders"));
     if (item.paymentQueueAccess) return canSeePaymentQueue;
     if (item.operationsOnly) return isCourierAdmin;
