@@ -302,13 +302,24 @@ export default function Dashboard() {
     };
   }, [page, perPage, filters]);
 
+  // typing searches after a short pause, Enter or Search searches at once, and a late answer to an older search
+  // can never replace the list of a newer one
+  const [liveParams, setLiveParams] = useState(params);
+  const [gridRefresh, setGridRefresh] = useState(0);
+  const gridRequest = useRef(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setLiveParams(params), 350);
+    return () => clearTimeout(timer);
+  }, [params]);
+  function searchNow() { setLiveParams(params); setGridRefresh((n) => n + 1); }
   async function loadGrid() {
+    const mine = ++gridRequest.current;
     setLoading(true); setGridErr("");
-    try { setComplaints(await complaintsApi.list(params)); }
-    catch (e) { setGridErr(e.response?.data?.detail || "Failed to load complaints"); }
-    finally { setLoading(false); }
+    try { const result = await complaintsApi.list(liveParams); if (mine === gridRequest.current) setComplaints(result); }
+    catch (e) { if (mine === gridRequest.current) setGridErr(e.response?.data?.detail || "Failed to load complaints"); }
+    finally { if (mine === gridRequest.current) setLoading(false); }
   }
-  useEffect(() => { loadGrid(); /* eslint-disable-next-line */ }, [params]);
+  useEffect(() => { loadGrid(); /* eslint-disable-next-line */ }, [liveParams, gridRefresh]);
 
   function patch(k, v) { setFilters(f => ({ ...f, [k]: v })); setPage(1); }
   async function togglePriority(c) {
@@ -759,7 +770,7 @@ export default function Dashboard() {
             </Link>
           )}
         </div>
-        <div className={`${filtersOpen ? "grid" : "hidden sm:grid"} grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4`}>
+        <div className={`${filtersOpen ? "grid" : "hidden sm:grid"} grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4`} onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); searchNow(); } }}>
           {/* ID */}
           <Field label="ID"><input type="text" value={filters.id} onChange={e => patch("id", e.target.value)} placeholder="ID" /></Field>
           {/* Ref No */}
@@ -812,7 +823,7 @@ export default function Dashboard() {
           <Field label="Registered"><DateRangeFilter from={filters.date_from} to={filters.date_to} onChange={(a, b) => { setFilters(f => ({ ...f, date_from: a, date_to: b })); setPage(1); }} /></Field>
         </div>
         <div className={`mt-3 gap-2 ${filtersOpen ? "flex" : "hidden sm:flex"}`}>
-          <button onClick={loadGrid}
+          <button onClick={searchNow}
             className="inline-flex items-center gap-1.5 rounded bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700">
             🔍 Search
           </button>
@@ -863,7 +874,7 @@ export default function Dashboard() {
               </tr>
             ))}
             {!loading && !isEngineer && complaints.items.length === 0 && (
-              <tr><td colSpan={visibleColumns.length} className="py-10 text-center text-slate-400">No complaints found.</td></tr>
+              <tr><td colSpan={visibleColumns.length} className="py-10 text-center text-slate-400">No complaints found.{(filters.date_from || filters.date_to) && <div className="mt-2 text-sm">A Registered date range is set and may be hiding it. <button type="button" onClick={() => { setFilters(f => ({ ...f, date_from: "", date_to: "" })); setPage(1); }} className="font-semibold text-brand-600 hover:underline">Search all dates</button></div>}</td></tr>
             )}
             {!loading && !isEngineer && complaints.items.map((c) => (
               <tr key={c.id} className={`transition-colors ${c.email_bounced ? "bg-red-50 hover:bg-red-100/70" : "hover:bg-sky-50/40"} ${c.priority === "High" ? "prio-row" : ""}`}>

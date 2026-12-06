@@ -1,5 +1,5 @@
 import { hasPermission } from "../../utils/permissions.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DateRangeFilter, { DateRangeTag } from "../../components/DateRangeFilter.jsx";
 import RegisteredCell, { registeredParts } from "../../components/RegisteredCell.jsx";
 import PriorityBadge from "../../components/complaints/PriorityBadge.jsx";
@@ -71,6 +71,21 @@ function fmtDate(s) {
 function trunc(s, n = 28) {
   if (!s) return "—";
   return s.length > n ? s.slice(0, n) + "…" : s;
+}
+
+// Shown when a search finds nothing. A Registered date range is the usual reason, so it can be cleared from here.
+function NoMatch({ dates, onClearDates }) {
+  return (
+    <div>
+      <div>No complaints found.</div>
+      {dates && (
+        <div className="mt-2 text-sm text-slate-500">
+          A Registered date range is set, and it may be hiding the complaint.{" "}
+          <button type="button" onClick={onClearDates} className="font-semibold text-brand-600 hover:underline">Search all dates</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function FilterField({ label, value, onChange, placeholder, type = "text" }) {
@@ -203,19 +218,37 @@ export default function ComplaintList() {
     };
   }, [page, perPage, filters]);
 
+  // Typing searches after a short pause (not on every key), Enter or the Search button searches at once, and an
+  // answer that arrives late for an older search can never replace the list of a newer one.
+  const [liveParams, setLiveParams] = useState(params);
+  const [refresh, setRefresh] = useState(0);
+  const requestNo = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLiveParams(params), 350);
+    return () => clearTimeout(timer);
+  }, [params]);
+
+  function searchNow() {
+    setLiveParams(params);
+    setRefresh((n) => n + 1);
+  }
+
   async function load() {
+    const mine = ++requestNo.current;
     setLoading(true);
     setErr("");
     try {
-      setData(await complaintsApi.list(params));
+      const result = await complaintsApi.list(liveParams);
+      if (mine === requestNo.current) setData(result);
     } catch (e) {
-      setErr(e.response?.data?.detail || "Failed to load complaints");
+      if (mine === requestNo.current) setErr(e.response?.data?.detail || "Failed to load complaints");
     } finally {
-      setLoading(false);
+      if (mine === requestNo.current) setLoading(false);
     }
   }
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [params]);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [liveParams, refresh]);
 
   function patch(key, value) {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -473,7 +506,7 @@ export default function ComplaintList() {
           </div>
         </div>
 
-        <div className={`space-y-3 ${filtersOpen ? "" : "hidden sm:block"}`}>
+        <div className={`space-y-3 ${filtersOpen ? "" : "hidden sm:block"}`} onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); searchNow(); } }}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <FilterField label="ID" value={filters.id} onChange={(v) => patch("id", v)} placeholder="ID" />
             <FilterField label="Service Request Number" value={filters.comp_no} onChange={(v) => patch("comp_no", v)} placeholder="Ref No" />
@@ -543,7 +576,7 @@ export default function ComplaintList() {
           </div>
           <div className="flex gap-2">
             <button
-              onClick={load}
+              onClick={searchNow}
               className="inline-flex items-center gap-1.5 rounded bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
             >
               🔍 Search
@@ -606,7 +639,7 @@ export default function ComplaintList() {
             )}
             {!loading && data.items.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-10 text-center text-slate-400">No complaints found.</td>
+                <td colSpan={9} className="py-10 text-center text-slate-400"><NoMatch dates={Boolean(filters.date_from || filters.date_to)} onClearDates={() => { setFilters((f) => ({ ...f, date_from: "", date_to: "" })); setPage(1); }} /></td>
               </tr>
             )}
             {!loading && data.items.map((c) => {
@@ -676,7 +709,7 @@ export default function ComplaintList() {
           <div className="rounded bg-white shadow-sm"><PageLoader /></div>
         )}
         {!loading && data.items.length === 0 && (
-          <div className="rounded bg-white py-10 text-center text-slate-400 shadow-sm">No complaints found.</div>
+          <div className="rounded bg-white py-10 text-center text-slate-400 shadow-sm"><NoMatch dates={Boolean(filters.date_from || filters.date_to)} onClearDates={() => { setFilters((f) => ({ ...f, date_from: "", date_to: "" })); setPage(1); }} /></div>
         )}
         {!loading && data.items.map((c) => {
           const shownAction = shownActionFor(c);
