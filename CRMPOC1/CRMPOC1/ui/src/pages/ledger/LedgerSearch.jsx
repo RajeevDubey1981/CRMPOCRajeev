@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { accountLedgerApi } from "../../api/accountLedger.js";
@@ -23,6 +23,7 @@ export default function LedgerSearch({ partyType }) {
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [raisedBy, setRaisedBy] = useState(""); // vendors: who raised the extra delivery / other expenses
 
   function patch(field, value) {
     setFilters((cur) => ({ ...cur, [field]: value }));
@@ -32,7 +33,7 @@ export default function LedgerSearch({ partyType }) {
     setLoading(true); setErr(""); setSearched(true);
     try {
       const params = { state: filters.state || undefined, district: filters.district || undefined, phone: filters.phone || undefined, q: filters.q || undefined };
-      if (isVendor) params.code = filters.code || undefined;
+      if (isVendor) { params.code = filters.code || undefined; params.raised_by = raisedBy || undefined; }
       const data = isCourier
         ? await accountLedgerApi.listCouriers({ q: filters.q || undefined })
         : isVendor ? await accountLedgerApi.listVendors(params) : await accountLedgerApi.listEngineers(params);
@@ -43,6 +44,8 @@ export default function LedgerSearch({ partyType }) {
       setLoading(false);
     }
   }
+
+  useEffect(() => { if (isVendor && searched) search(); }, [raisedBy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-4">
@@ -101,7 +104,67 @@ export default function LedgerSearch({ partyType }) {
         {err && <div className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</div>}
       </div>
 
-      {searched && (
+      {searched && isVendor && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-xs text-slate-500">Extra delivery / other expense raised by:</span>
+            {[["", "All"], ["sales", "Sales"], ["service_manager", "Service Manager"], ["service_team", "Service team"]].map(([v, label]) => (
+              <button key={v} type="button" onClick={() => setRaisedBy(v)} className={`rounded-full px-3 py-1 text-xs font-semibold ${raisedBy === v ? "bg-brand-600 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{label}</button>
+            ))}
+          </div>
+          <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
+            <table className="min-w-full text-sm">
+              <thead className="text-left text-slate-600">
+                <tr className="bg-slate-100">
+                  <th rowSpan={2} className="px-3 py-2">Vendor</th>
+                  <th rowSpan={2} className="px-3 py-2">Code</th>
+                  <th rowSpan={2} className="px-3 py-2">Phone</th>
+                  <th rowSpan={2} className="px-3 py-2 text-right">Balance</th>
+                  <th colSpan={3} className="bg-indigo-700 px-3 py-1.5 text-center text-white">Vendor expense (raised by the vendor)</th>
+                  <th colSpan={4} className="bg-orange-700 px-3 py-1.5 text-center text-white">Extra delivery / other expense (raised by Sales / Service)</th>
+                  <th rowSpan={2} className="px-3 py-2 text-right">Total approved</th>
+                </tr>
+                <tr className="bg-slate-100 text-xs">
+                  {["Raised", "Approved", "Rejected", "Raised", "Approved", "Awaiting", "Rejected"].map((h, i) => (
+                    <th key={i} className={`px-3 py-1.5 text-right ${i < 3 ? "bg-indigo-50" : "bg-orange-50"}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.length === 0 ? (
+                  <tr><td colSpan={12} className="px-3 py-6 text-center text-slate-500">No results.</td></tr>
+                ) : rows.map((r) => {
+                  const ex = r.expenses || {};
+                  const cells = [["vendor", "raised", "indigo"], ["vendor", "approved", "indigo"], ["vendor", "rejected", "indigo"], ["extra", "raised", "orange"], ["extra", "approved", "orange"], ["extra", "awaiting", "orange"], ["extra", "rejected", "orange"]];
+                  return (
+                    <tr key={r.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/ledger/${partyType}/${r.id}`)}>
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-slate-800">{r.name}</div>
+                        {r.overdue_days > 0 && <div className="text-xs font-semibold text-rose-700">⚠ Overdue {r.overdue_days}d</div>}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-500">{r.code}</td>
+                      <td className="px-3 py-2 text-xs text-slate-500">{r.phone || "—"}</td>
+                      <td className="px-3 py-2 text-right font-mono">{fmtMoney(Math.abs(Number(r.balance || 0)))}<span className="ml-1 text-[10px] font-sans font-semibold text-slate-500">{Number(r.balance) < 0 ? "Lena hai (Dr)" : Number(r.balance) > 0 ? "Dena hai (Cr)" : ""}</span></td>
+                      {cells.map(([g, k], i) => {
+                        const x = ex[g] || {};
+                        const tone = k === "approved" ? "text-emerald-700" : k === "rejected" ? "text-rose-700" : k === "awaiting" ? "text-amber-700" : "text-blue-700";
+                        return (
+                          <td key={i} className={`px-3 py-2 text-right font-mono ${tone}`}>
+                            {x[k] ? fmtMoney(x[k]) : "—"}
+                            {k !== "approved" && x[`${k}_count`] > 0 && <div className="font-sans text-[10px] text-slate-500">{x[`${k}_count`]} req</div>}
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-2 text-right font-mono font-bold">{ex.total_approved ? fmtMoney(ex.total_approved) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {searched && !isVendor && (
         <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-100 text-left text-slate-600">

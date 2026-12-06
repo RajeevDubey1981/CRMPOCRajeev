@@ -34,6 +34,10 @@ class VendorExpenseRequestTests(unittest.TestCase):
         self.Session = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
         db = self.Session()
         seed_roles(db)
+        from app.models.role import Permission, Role
+        admin_role = db.scalar(select(Role).where(Role.name == "admin"))
+        db.add(Permission(role_id=admin_role.id, module="vendor_ledger", can_view=True))
+        db.flush()
         self.tokens = {}
         for role in ("vendor", "sub_admin", "accounts", "audit", "admin", "engineer"):
             u = User(name=role, email=f"{role}@t.com", password_hash=hash_password("pw123456"), role=role, is_active=True)
@@ -76,14 +80,15 @@ class VendorExpenseRequestTests(unittest.TestCase):
     def act(self, role, rid, what, note=None):
         return self.client.post(f"/api/vendor-expense-requests/{rid}/{what}", json={"note": note}, headers=self.h(role))
 
-    def test_the_four_approvers_in_order_then_the_ledger(self):
+    def test_the_three_approvers_in_order_then_the_ledger(self):
         r = self.raise_one()
         self.assertEqual(r.status_code, 200, r.text)
         rid = r.json()["id"]
         self.assertEqual((r.json()["status"], r.json()["stage_label"]), ("Pending", "Sub Admin"))
         self.assertEqual(self.act("admin", rid, "approve").status_code, 409, "the Admin cannot jump the line")
         self.assertEqual(self.act("accounts", rid, "approve").status_code, 409)
-        for role in ("sub_admin", "accounts", "audit"):
+        self.assertEqual(self.act("audit", rid, "approve").status_code, 404, "Audit no longer approves these")
+        for role in ("sub_admin", "accounts"):
             ok = self.act(role, rid, "approve")
             self.assertEqual(ok.status_code, 200, (role, ok.text))
             with self.Session() as s:
@@ -123,6 +128,44 @@ class VendorExpenseRequestTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/vendor-expense-requests", params={"queue": "true"}, headers=self.h("accounts")).json()["items"]), 1)
         own = self.client.get("/api/vendor-expense-requests", headers=self.h("vendor")).json()
         self.assertEqual(own["items"][0]["where"], "With Accounts")
+
+
+
+    # ---- extra delivery / other expense raised from the INDcool side ----
+    def raise_extra(self, role="admin", **kw):
+        body = {"order_id": self.mine, "amount": 7000, "reason": "Extra delivery by tempo"}
+        body.update(kw)
+        return self.client.post("/api/ledger/vendor-expenses", json=body, headers=self.h(role))
+
+    def test_extra_expense_reaches_the_vendor_only_after_sub_admin_or_admin_approves(self):
+        r = self.raise_extra()
+        self.assertEqual(r.status_code, 200, r.text)
+        eid = r.json()["id"]
+        self.assertEqual(r.json()["status"], "Awaiting Approval")
+        mine = self.client.get("/api/ledger/vendor-expenses", headers=self.h("vendor")).json()
+        self.assertEqual(mine, [], "the vendor sees nothing yet")
+        self.assertEqual(self.client.post(f"/api/ledger/vendor-expenses/{eid}/decide", json={"decision": "Approved"}, headers=self.h("vendor")).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/ledger/vendor-expenses/{eid}/review", json={"decision": "Approved"}, headers=self.h("accounts")).status_code, 403)
+        ok = self.client.post(f"/api/ledger/vendor-expenses/{eid}/review", json={"decision": "Approved"}, headers=self.h("sub_admin"))
+        self.assertEqual((ok.status_code, ok.json()["status"]), (200, "Pending"), ok.text)
+        self.assertEqual(len(self.client.get("/api/ledger/vendor-expenses", headers=self.h("vendor")).json()), 1)
+
+    def test_rejected_extra_expense_stays_away_from_the_vendor_and_can_be_raised_again(self):
+        eid = self.raise_extra().json()["id"]
+        self.assertEqual(self.client.post(f"/api/ledger/vendor-expenses/{eid}/review", json={"decision": "Rejected", "note": "no"}, headers=self.h("admin")).status_code, 400)
+        rej = self.client.post(f"/api/ledger/vendor-expenses/{eid}/review", json={"decision": "Rejected", "note": "Bill is not attached"}, headers=self.h("admin"))
+        self.assertEqual((rej.status_code, rej.json()["status"]), (200, "Rejected"), rej.text)
+        self.assertEqual(self.client.get("/api/ledger/vendor-expenses", headers=self.h("vendor")).json(), [])
+        bad = self.client.post(f"/api/ledger/vendor-expenses/{eid}/reraise", json={"amend": True, "amount": 6000, "reason": "x"}, headers=self.h("admin"))
+        self.assertEqual(bad.status_code, 400)
+        again = self.client.post(f"/api/ledger/vendor-expenses/{eid}/reraise", json={"amend": True, "amount": 6000, "reason": "Amount lowered, bill attached"}, headers=self.h("admin"))
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual((again.json()["status"], again.json()["amount"], again.json()["reraised_from_id"]), ("Awaiting Approval", 6000.0, eid))
+        self.assertEqual(self.client.post(f"/api/ledger/vendor-expenses/{eid}/reraise", json={}, headers=self.h("admin")).status_code, 409, "only once")
+        # the list totals count the old one as re-raised, not rejected
+        resp = self.client.get("/api/ledger/vendors", headers=self.h("admin")); self.assertEqual(resp.status_code, 200, resp.text); rows = resp.json()
+        ex = [r for r in rows if r["id"] == self.vendor_id][0]["expenses"]["extra"]
+        self.assertEqual((ex["reraised_count"], ex["rejected_count"], ex["awaiting_count"]), (1, 0, 1))
 
 
 if __name__ == "__main__":

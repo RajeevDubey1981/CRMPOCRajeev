@@ -24,7 +24,7 @@ from app.services.role_access import role_key
 
 router = APIRouter(prefix="/api/vendor-expense-requests", tags=["vendor-expense-requests"])
 
-REVIEW_ROLES = set(STAGE_ROLES)
+REVIEW_ROLES = {"sub_admin", "accounts", "admin"}  # Audit no longer approves these; its stage is skipped
 
 
 def _now() -> datetime:
@@ -165,6 +165,8 @@ def approve(request_id: int, body: DecisionIn, background_tasks: BackgroundTasks
     note = (body.note or "").strip() or None
     _step(db, r, "approved", user, note)
     r.stage += 1
+    if r.stage == STAGE_ROLES.index("audit"):
+        r.stage += 1  # Sub Admin, Accounts, then Admin
     if r.stage >= len(STAGE_ROLES):
         order = db.get(Order, r.order_id)
         ref = (order.order_no if order else None) or str(r.order_id)

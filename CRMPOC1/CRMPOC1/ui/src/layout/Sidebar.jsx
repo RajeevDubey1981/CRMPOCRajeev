@@ -157,7 +157,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onNavigate }) {
     if (item.vendorOnly) return isVendor;
     if (item.engineerOnly) return isEngineer;
     if (item.reviewerOnly) return isServiceReviewer;
-    if (item.expenseApprover) return ["sub_admin", "accounts", "audit", "admin"].includes(canonicalRoleKey(user?.role));
+    if (item.expenseApprover) return ["sub_admin", "accounts", "admin"].includes(canonicalRoleKey(user?.role));
     if (item.ledgerAccess) return canView("vendor_ledger") || canView("engineer_ledger") || canView("ledger_audit") || (!isVendor && !isEngineer && canView("orders"));
     if (item.paymentQueueAccess) return canSeePaymentQueue;
     if (item.operationsOnly) return isCourierAdmin;

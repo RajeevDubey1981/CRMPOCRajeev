@@ -46,6 +46,8 @@ function VendorExpenseRaisePanel({ vendorId }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [raiseAgain, setRaiseAgain] = useState(null);
+  const [again, setAgain] = useState({ amend: false, amount: "", reason: "" });
 
   useEffect(() => {
     ordersApi.list({ vendor_id: vendorId, per_page: 100 }).then((r) => setOrders(r.items || [])).catch(() => {});
@@ -68,10 +70,40 @@ function VendorExpenseRaisePanel({ vendorId }) {
     }
   }
 
+  async function sendAgain() {
+    setErr("");
+    try {
+      const created = await accountLedgerApi.reraiseVendorExpense(raiseAgain.id, again.amend ? { amend: true, amount: Number(again.amount), reason: again.reason } : {});
+      setExpenses((prev) => [created, ...prev.map((x) => (x.id === raiseAgain.id ? { ...x, reraised_as_id: created.id } : x))]);
+      setRaiseAgain(null);
+    } catch (e) {
+      setErr(e.response?.data?.detail || "Could not raise it again");
+    }
+  }
+
   return (
     <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
+      {raiseAgain && (
+        <div className="mb-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs">
+          <p className="font-semibold">Raise {raiseAgain.ref} again ({fmtMoney(raiseAgain.amount)})</p>
+          <div className="mt-1 flex gap-4">
+            <label><input type="radio" checked={!again.amend} onChange={() => setAgain({ ...again, amend: false })} /> As it was</label>
+            <label><input type="radio" checked={again.amend} onChange={() => setAgain({ amend: true, amount: raiseAgain.amount, reason: "" })} /> With an amendment</label>
+          </div>
+          {again.amend && (
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <input type="number" value={again.amount} onChange={(e) => setAgain({ ...again, amount: e.target.value })} className={inputClass()} placeholder="New amount (₹)" />
+              <input value={again.reason} onChange={(e) => setAgain({ ...again, reason: e.target.value })} className={`${inputClass()} sm:col-span-2`} placeholder="What changed (new reason)" />
+            </div>
+          )}
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={sendAgain} className="rounded-md bg-brand-600 px-3 py-1.5 font-medium text-white">Send for approval again</button>
+            <button type="button" onClick={() => setRaiseAgain(null)} className="rounded-md border border-slate-300 px-3 py-1.5">Cancel</button>
+          </div>
+        </div>
+      )}
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Raise an extra delivery/installation expense for this vendor</p>
-      <p className="mt-0.5 text-xs text-slate-500">Nothing debits the vendor until they approve this themselves, on their own portal.</p>
+      <p className="mt-0.5 text-xs text-slate-500">A Sub Admin or the Admin approves it first. Only then does the vendor see it, and nothing debits the vendor until they approve it themselves, on their own portal.</p>
       {err && <p className="mt-2 text-xs text-rose-700">{err}</p>}
       <div className="mt-2 grid gap-2 sm:grid-cols-4">
         <select value={orderId} onChange={(e) => setOrderId(e.target.value)} className={`${inputClass()} sm:col-span-1`}>
@@ -83,19 +115,26 @@ function VendorExpenseRaisePanel({ vendorId }) {
       </div>
       <div className="mt-2 flex justify-end">
         <button type="button" disabled={busy} onClick={raise} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-          {busy ? "Sending…" : "Send to vendor for approval"}
+          {busy ? "Sending…" : "Send for approval"}
         </button>
       </div>
       {expenses.length > 0 && (
         <ul className="mt-3 space-y-1 border-t border-slate-200 pt-2 text-xs">
           {expenses.map((exp) => (
-            <li key={exp.id} className="flex items-center justify-between">
-              <span>{exp.order_no || `#${exp.order_id}`} — {exp.reason} — {fmtMoney(exp.amount)}</span>
-              <span className={
-                exp.status === "Approved" ? "font-semibold text-emerald-700"
-                : exp.status === "Rejected" ? "font-semibold text-rose-700"
-                : "font-semibold text-amber-700"
-              }>{exp.status}</span>
+            <li key={exp.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>{exp.ref} · {exp.created_at ? fmtDate(exp.created_at) : ""} · {exp.order_no || `#${exp.order_id}`} — {exp.reason} — {fmtMoney(exp.amount)}
+                {(exp.review_note || exp.decision_note) && exp.status === "Rejected" ? <span className="text-slate-500"> ({exp.review_note || exp.decision_note})</span> : null}
+              </span>
+              <span className="flex items-center gap-2">
+                <span className={
+                  exp.status === "Approved" ? "font-semibold text-emerald-700"
+                  : exp.status === "Rejected" ? "font-semibold text-rose-700"
+                  : "font-semibold text-amber-700"
+                }>{exp.reraised_as_id ? "Raised again" : exp.where}</span>
+                {exp.status === "Rejected" && !exp.reraised_as_id && exp.raised_by_user_id === user?.id && (
+                  <button type="button" onClick={() => setRaiseAgain(exp)} className="rounded border border-brand-600 px-2 py-0.5 font-semibold text-brand-700">Re-raise</button>
+                )}
+              </span>
             </li>
           ))}
         </ul>

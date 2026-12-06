@@ -6,14 +6,15 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models._mixins import TimestampMixin
 from app.database import Base
 
-RAISED_BY_TYPES = ("sales", "service_team")
-STATUSES = ("Pending", "Approved", "Rejected")
+RAISED_BY_TYPES = ("sales", "service_team", "service_manager")
+# "Awaiting Approval" = with the Sub Admin / Admin, not yet sent to the vendor; "Pending" = with the vendor
+STATUSES = ("Awaiting Approval", "Pending", "Approved", "Rejected")
 
 
 class VendorExpenseApproval(Base, TimestampMixin):
@@ -29,3 +30,12 @@ class VendorExpenseApproval(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="Pending", index=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # the Sub Admin / Admin check before the vendor sees it
+    review_decision: Mapped[str | None] = mapped_column(String(20), nullable=True)  # Approved | Rejected
+    reviewed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # a rejected request raised again (as it was, or amended)
+    reraised_from_id: Mapped[int | None] = mapped_column(ForeignKey("vendor_expense_approvals.id"), nullable=True)
+    reraised_as_id: Mapped[int | None] = mapped_column(ForeignKey("vendor_expense_approvals.id"), nullable=True)
+    reraise_amended: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

@@ -405,7 +405,43 @@ def _vendor_expense_out(approval: VendorExpenseApproval, order: Order | None, ve
         "raised_by_name": raised_by.name if raised_by else None,
         "status": approval.status, "created_at": approval.created_at, "decided_at": approval.decided_at,
         "decision_note": approval.decision_note,
+        "review_decision": approval.review_decision, "review_note": approval.review_note, "reviewed_at": approval.reviewed_at,
+        "reraised_from_id": approval.reraised_from_id, "reraised_as_id": approval.reraised_as_id, "reraise_amended": approval.reraise_amended,
+        "ref": f"EXD-{approval.id:04d}", "raised_by_user_id": approval.raised_by_user_id,
+        "where": (
+            "With Sub Admin / Admin" if approval.status == "Awaiting Approval"
+            else "With the vendor" if approval.status == "Pending"
+            else "Approved" if approval.status == "Approved"
+            else ("Rejected by " + ("Sub Admin / Admin" if approval.review_decision == "Rejected" else "the vendor"))
+        ),
     }
+
+
+def _raiser_type(user: User) -> str:
+    if role_key(user.role) == "service_manager":
+        return "service_manager"
+    return "service_team" if is_service_team(user) else "sales"
+
+
+def _email_vendor_to_approve(background_tasks: BackgroundTasks, vendor: Vendor, order: Order | None, approval: VendorExpenseApproval) -> None:
+    if not vendor.email:
+        return
+    ref = (order.order_no if order else None) or str(approval.order_id)
+    subject = f"Approval needed: extra expense on order {ref}"
+    html_body = (
+        f"<p>Dear {vendor.name_of_firm},</p>"
+        f"<p>INDcool team has raised an extra expense of <b>Rs. {float(approval.amount):,.2f}</b> against your order "
+        f"<b>{ref}</b>.</p>"
+        f"<p><b>Reason:</b> {approval.reason}</p>"
+        f"<p>Please sign in to your vendor portal to approve or reject this. Nothing is debited from "
+        f"your account until you approve it.</p>"
+        f"<p>Regards,<br/>INDcool team</p>"
+    )
+    text_body = (
+        f"INDcool team has raised an extra expense of Rs. {float(approval.amount):,.2f} against order {ref}. "
+        f"Reason: {approval.reason}. Sign in to your vendor portal to approve or reject it."
+    )
+    background_tasks.add_task(send_email, vendor.email, subject, html_body, text_body)
 
 
 class VendorExpenseRaiseIn(BaseModel):
@@ -434,31 +470,12 @@ def raise_vendor_expense(
 
     approval = VendorExpenseApproval(
         order_id=order.id, vendor_id=vendor.id, amount=body.amount, reason=body.reason,
-        raised_by_user_id=user.id, raised_by_type="service_team" if is_service_team(user) else "sales",
-        status="Pending",
+        raised_by_user_id=user.id, raised_by_type=_raiser_type(user),
+        status="Awaiting Approval",  # a Sub Admin or the Admin approves it before the vendor sees it
     )
     db.add(approval)
     db.commit()
     db.refresh(approval)
-
-    if vendor.email:
-        ref = order.order_no or str(order.id)
-        subject = f"Approval needed: extra expense on order {ref}"
-        html_body = (
-            f"<p>Dear {vendor.name_of_firm},</p>"
-            f"<p>INDcool team has raised an extra expense of <b>Rs. {body.amount:,.2f}</b> against your order "
-            f"<b>{ref}</b>.</p>"
-            f"<p><b>Reason:</b> {body.reason}</p>"
-            f"<p>Please sign in to your vendor portal to approve or reject this. Nothing is debited from "
-            f"your account until you approve it.</p>"
-            f"<p>Regards,<br/>INDcool team</p>"
-        )
-        text_body = (
-            f"INDcool team has raised an extra expense of Rs. {body.amount:,.2f} against order {ref}. "
-            f"Reason: {body.reason}. Sign in to your vendor portal to approve or reject it."
-        )
-        background_tasks.add_task(send_email, vendor.email, subject, html_body, text_body)
-
     return _vendor_expense_out(approval, order, vendor, user)
 
 
@@ -486,6 +503,9 @@ def list_vendor_expenses(
         stmt = stmt.where(VendorExpenseApproval.vendor_id == vendor_id)
     if order_id:
         stmt = stmt.where(VendorExpenseApproval.order_id == order_id)
+    if role_key(user.role) == "vendor":
+        # the vendor sees a request only after the Sub Admin / Admin has approved it
+        stmt = stmt.where(VendorExpenseApproval.status != "Awaiting Approval", or_(VendorExpenseApproval.review_decision.is_(None), VendorExpenseApproval.review_decision != "Rejected"))
     if status_filter:
         stmt = stmt.where(VendorExpenseApproval.status == status_filter)
     rows = db.scalars(stmt.limit(200)).all()
@@ -500,6 +520,92 @@ def list_vendor_expenses(
         _vendor_expense_out(r, orders.get(r.order_id), vendors.get(r.vendor_id), raisers.get(r.raised_by_user_id))
         for r in rows
     ]
+
+
+class VendorExpenseReviewIn(BaseModel):
+    decision: Literal["Approved", "Rejected"]
+    note: Optional[str] = None
+
+
+@router.post("/vendor-expenses/{approval_id}/review")
+def review_vendor_expense(
+    approval_id: int, body: VendorExpenseReviewIn, background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """A Sub Admin or the Admin approves (then it goes to the vendor) or rejects (it stops here) an extra
+    delivery / other expense raised from the INDcool side."""
+    if role_key(user.role) not in ("sub_admin", "admin"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a Sub Admin or the Admin can approve this")
+    approval = db.scalar(select(VendorExpenseApproval).where(VendorExpenseApproval.id == approval_id).with_for_update())
+    if approval is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    if approval.status != "Awaiting Approval":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This has already been decided")
+    note = (body.note or "").strip()
+    if body.decision == "Rejected" and len(note) < 5:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write the reason for rejecting (at least 5 letters)")
+    approval.review_decision = body.decision
+    approval.reviewed_by_user_id = user.id
+    approval.reviewed_at = datetime.now(timezone.utc)
+    approval.review_note = note or None
+    order = db.get(Order, approval.order_id)
+    vendor = db.get(Vendor, approval.vendor_id)
+    raiser = db.get(User, approval.raised_by_user_id) if approval.raised_by_user_id else None
+    if body.decision == "Approved":
+        approval.status = "Pending"  # now with the vendor
+        if vendor is not None:
+            _email_vendor_to_approve(background_tasks, vendor, order, approval)
+    else:
+        approval.status = "Rejected"
+        approval.decided_at = approval.reviewed_at
+        approval.decision_note = note
+        if raiser is not None and raiser.email:
+            ref = (order.order_no if order else None) or str(approval.order_id)
+            background_tasks.add_task(
+                send_email, raiser.email, f"Extra expense not approved: order {ref}",
+                f"<p>Your extra expense of Rs. {float(approval.amount):,.2f} on order {ref} was not approved by {user.name}.</p><p><b>Reason:</b> {note}</p><p>You can raise it again, as it was or with an amendment.</p>",
+                f"Your extra expense of Rs. {float(approval.amount):,.2f} on order {ref} was not approved. Reason: {note}. You can raise it again.",
+            )
+    db.commit()
+    return _vendor_expense_out(approval, order, vendor, raiser)
+
+
+class VendorExpenseReraiseIn(BaseModel):
+    amend: bool = False
+    amount: Optional[float] = Field(default=None, gt=0)
+    reason: Optional[str] = None
+
+
+@router.post("/vendor-expenses/{approval_id}/reraise")
+def reraise_vendor_expense(
+    approval_id: int, body: VendorExpenseReraiseIn,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """The person who raised a rejected request raises it again, as it was or with an amendment. It is a new
+    request that goes through the approvals from the start; the old one stays Rejected and points to it."""
+    old = db.scalar(select(VendorExpenseApproval).where(VendorExpenseApproval.id == approval_id).with_for_update())
+    if old is None or old.raised_by_user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    if old.status != "Rejected":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a rejected request can be raised again")
+    if old.reraised_as_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This has already been raised again")
+    amount, reason = float(old.amount), old.reason
+    if body.amend:
+        new_reason = (body.reason or "").strip()
+        if body.amount is None or len(new_reason) < 5:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter the new amount and say what changed (at least 5 letters)")
+        amount, reason = body.amount, new_reason
+    new = VendorExpenseApproval(
+        order_id=old.order_id, vendor_id=old.vendor_id, amount=amount, reason=reason, raised_by_user_id=user.id,
+        raised_by_type=old.raised_by_type, status="Awaiting Approval", reraised_from_id=old.id, reraise_amended=body.amend,
+    )
+    db.add(new)
+    db.flush()
+    old.reraised_as_id = new.id
+    db.commit()
+    db.refresh(new)
+    return _vendor_expense_out(new, db.get(Order, new.order_id), db.get(Vendor, new.vendor_id), user)
 
 
 class VendorExpenseDecideIn(BaseModel):
@@ -760,7 +866,7 @@ def decide_pending_payments(
 @router.get("/vendors")
 def list_vendors(
     state: Optional[str] = None, district: Optional[str] = None, phone: Optional[str] = None,
-    code: Optional[str] = None, q: Optional[str] = None,
+    code: Optional[str] = None, q: Optional[str] = None, raised_by: Optional[str] = None,
     db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     _require(db, user, "vendor", "can_view")
@@ -781,6 +887,7 @@ def list_vendors(
     if q:
         stmt = stmt.where(Vendor.name_of_firm.ilike(f"%{q.strip()}%"))
     vendors = db.scalars(stmt.order_by(Vendor.name_of_firm).limit(100)).all()
+    expenses = _vendor_expense_totals(db, [v.id for v in vendors], raised_by)
     out = []
     for v in vendors:
         entries = _entries(db, "vendor", v.id)
@@ -789,7 +896,51 @@ def list_vendors(
         out.append({
             "id": v.id, "name": v.name_of_firm, "code": v.vendor_code, "phone": v.contact_mobile,
             "gst_no": v.gst_no, "balance": float(balance), "overdue_days": overdue,
+            "expenses": expenses.get(v.id, _empty_expenses()),
         })
+    return out
+
+
+def _empty_expenses() -> dict:
+    zero = {"raised": 0.0, "raised_count": 0, "approved": 0.0, "approved_count": 0, "awaiting": 0.0, "awaiting_count": 0,
+            "rejected": 0.0, "rejected_count": 0, "reraised": 0.0, "reraised_count": 0}
+    return {"vendor": dict(zero), "extra": dict(zero), "total_approved": 0.0}
+
+
+def _vendor_expense_totals(db: Session, vendor_ids: list[int], raised_by: Optional[str]) -> dict:
+    """Per vendor: expenses the vendor raised ("vendor") and extra delivery / other expenses raised by Sales or
+    Service for the vendor to approve ("extra", optionally only those raised by one kind of person)."""
+    from sqlalchemy import func
+
+    from app.models.vendor_expense_request import VendorExpenseRequest
+
+    out = {vid: _empty_expenses() for vid in vendor_ids}
+    if not vendor_ids:
+        return out
+    by_status = {"Posted": "approved", "Approved": "approved", "Rejected": "rejected", "Pending": "awaiting", "Awaiting Approval": "awaiting"}
+
+    def add(group: str, vid: int, status_: str, count: int, amount, reraised: bool = False) -> None:
+        g = out[vid][group]
+        g["raised"] += float(amount or 0)
+        g["raised_count"] += count
+        key = "reraised" if (reraised and status_ == "Rejected") else by_status.get(status_)
+        if key:
+            g[key] += float(amount or 0)
+            g[key + "_count"] += count
+
+    for vid, st, n, amt in db.execute(
+        select(VendorExpenseRequest.vendor_id, VendorExpenseRequest.status, func.count(), func.sum(VendorExpenseRequest.amount))
+        .where(VendorExpenseRequest.vendor_id.in_(vendor_ids)).group_by(VendorExpenseRequest.vendor_id, VendorExpenseRequest.status)
+    ):
+        add("vendor", vid, st, n, amt)
+    q2 = select(VendorExpenseApproval.vendor_id, VendorExpenseApproval.status, VendorExpenseApproval.reraised_as_id.is_not(None), func.count(), func.sum(VendorExpenseApproval.amount)).where(
+        VendorExpenseApproval.vendor_id.in_(vendor_ids))
+    if raised_by in ("sales", "service_team", "service_manager"):
+        q2 = q2.where(VendorExpenseApproval.raised_by_type == raised_by)
+    for vid, st, rr, n, amt in db.execute(q2.group_by(VendorExpenseApproval.vendor_id, VendorExpenseApproval.status, VendorExpenseApproval.reraised_as_id.is_not(None))):
+        add("extra", vid, st, n, amt, bool(rr))
+    for e in out.values():
+        e["total_approved"] = e["vendor"]["approved"] + e["extra"]["approved"]
     return out
 
 

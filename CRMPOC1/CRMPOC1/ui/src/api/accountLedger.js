@@ -23,6 +23,8 @@ export const accountLedgerApi = {
   // Vendor-approved extra expense (Sales/Service raise, vendor approves on their own portal)
   raiseVendorExpense: (body) => api.post("/api/ledger/vendor-expenses", body).then((r) => r.data),
   listVendorExpenses: (params) => api.get("/api/ledger/vendor-expenses", { params }).then((r) => r.data),
+  reviewVendorExpense: (id, body) => api.post(`/api/ledger/vendor-expenses/${id}/review`, body).then((r) => r.data),
+  reraiseVendorExpense: (id, body) => api.post(`/api/ledger/vendor-expenses/${id}/reraise`, body).then((r) => r.data),
   decideVendorExpense: (id, body) => api.post(`/api/ledger/vendor-expenses/${id}/decide`, body).then((r) => r.data),
 
   // Bank statement upload (CSV) and review

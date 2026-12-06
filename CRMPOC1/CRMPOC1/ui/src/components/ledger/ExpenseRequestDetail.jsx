@@ -5,7 +5,8 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { roleKey } from "../../utils/roles.js";
 import { fmtIST } from "../../utils/time.js";
 
-const STAGES = ["Sub Admin", "Accounts", "Audit", "Admin"];
+const STAGES = ["Sub Admin", "Accounts", "Admin"]; // Audit no longer approves these
+const shown = (stage) => (stage >= 3 ? 2 : stage); // stage 2 (Audit) is skipped
 const STAGE_KEYS = ["sub_admin", "accounts", "audit", "admin"];
 
 export function fmtMoney(n) {
@@ -68,11 +69,12 @@ export default function ExpenseRequestDetail({ id, onClose, onChanged }) {
             <p className="mt-1">{r.reason}</p>
             {r.proof_path && <a href={fileUrl(r.proof_path)} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">Open the bill or proof</a>}
 
-            <div className="mt-3 grid grid-cols-4 gap-1">
+            <div className="mt-3 grid grid-cols-3 gap-1">
               {STAGES.map((label, i) => {
-                const done = r.status === "Posted" || i < r.stage;
-                const now = r.status === "Pending" && i === r.stage;
-                const rej = r.status === "Rejected" && i === r.stage;
+                const cur = shown(r.stage);
+                const done = r.status === "Posted" || i < cur;
+                const now = r.status === "Pending" && i === cur;
+                const rej = r.status === "Rejected" && i === cur;
                 return (
                   <div key={label} className={`border-t-4 px-2 py-2 text-center text-xs ${rej ? "border-rose-500 bg-rose-50" : done ? "border-emerald-500 bg-emerald-50" : now ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-slate-50"}`}>
                     <b className="block text-sm">{label}</b>

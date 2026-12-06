@@ -7,7 +7,7 @@ import ExpenseRequestDetail, { StageBadge, fmtMoney } from "../ledger/ExpenseReq
 
 const KINDS = ["Freight / transport", "Installation", "Repair / spares", "Other"];
 
-/** On the vendor's dashboard: raise an extra expense on one of their own orders (Sub Admin, Accounts, Audit and
+/** On the vendor's dashboard: raise an extra expense on one of their own orders (Sub Admin, Accounts and
  * Admin approve it in turn; the Admin's approval posts it to the vendor ledger), and see where each request is. */
 export default function VendorExpenseRequestsPanel() {
   const [rows, setRows] = useState([]);
@@ -57,13 +57,13 @@ export default function VendorExpenseRequestsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-800">Expense approvals</h2>
-          <p className="text-xs text-slate-500">Raise an extra expense on one of your orders. Sub Admin, Accounts, Audit and Admin approve it, then it is posted to your ledger.</p>
+          <p className="text-xs text-slate-500">Raise an extra expense on one of your orders. Sub Admin, Accounts and Admin approve it, then it is posted to your ledger.</p>
         </div>
         <button type="button" onClick={openForm} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">Raise expense approval{isNew && <NewMark />}</button>
       </div>
       {isNew && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-blue-200 border-l-4 border-l-blue-600 bg-blue-50 px-3 py-2 text-sm">
-          <span><b>New:</b> you can now raise an extra expense on an order. Sub Admin, Accounts, Audit and Admin approve it, then it is posted to your ledger.</span>
+          <span><b>New:</b> you can now raise an extra expense on an order. Sub Admin, Accounts and Admin approve it, then it is posted to your ledger.</span>
           <button type="button" onClick={dismissNew} className="whitespace-nowrap font-bold text-blue-800">Got it</button>
         </div>
       )}
@@ -109,7 +109,7 @@ export default function VendorExpenseRequestsPanel() {
             <textarea rows={2} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2" />
             <label className="mt-3 block text-xs font-semibold text-slate-600">Bill or proof (photo or PDF)</label>
             <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm" />
-            <p className="mt-2 text-xs text-slate-500">Nothing is added to your ledger until all four approvers have approved it.</p>
+            <p className="mt-2 text-xs text-slate-500">Nothing is added to your ledger until all the approvers have approved it.</p>
             <div className="mt-4 flex gap-2">
               <button type="submit" disabled={busy} className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Sending…" : "Raise request"}</button>
               <button type="button" onClick={() => setOpen(false)} className="rounded-md border border-slate-300 px-4 py-2">Cancel</button>

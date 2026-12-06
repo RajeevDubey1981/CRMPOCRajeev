@@ -157,7 +157,7 @@ function OrderViewRoute({ children }) {
 // Sub Admin, Accounts, Audit and Admin: the approvers of a vendor's expense request
 function VendorExpenseRoute({ children }) {
   const { user } = useAuth();
-  if (!["sub_admin", "accounts", "audit", "admin"].includes(roleKey(user?.role))) {
+  if (!["sub_admin", "accounts", "admin"].includes(roleKey(user?.role))) {
     return <Navigate to="/dashboard" replace />;
   }
   return children;
