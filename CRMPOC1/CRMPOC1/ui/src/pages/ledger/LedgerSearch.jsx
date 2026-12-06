@@ -125,7 +125,7 @@ export default function LedgerSearch({ partyType }) {
                   <td className="px-3 py-2 text-xs text-slate-500">{r.code}</td>
                   <td className="px-3 py-2 text-xs text-slate-500">{r.phone || "—"}</td>
                   {!isVendor && !isCourier && <td className="px-3 py-2 text-xs text-slate-500">{r.role}</td>}
-                  <td className="px-3 py-2 text-right font-mono">{fmtMoney(r.balance)}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtMoney(Math.abs(Number(r.balance || 0)))}<span className="ml-1 text-[10px] font-sans font-semibold text-slate-500">{Number(r.balance) < 0 ? "Lena hai (Dr)" : Number(r.balance) > 0 ? "Dena hai (Cr)" : ""}</span></td>
                 </tr>
               ))}
             </tbody>

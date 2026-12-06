@@ -23,9 +23,9 @@ function fmtDate(d) {
   try { return fmtIST(d, "Date", "en-IN", { day: "2-digit", month: "short", year: "numeric" }); } catch { return d; }
 }
 
-// "Credit" = owed to the party (an OEM bill, a payout). "Debit" = already paid to them. Plain English
-// in the UI on purpose -- Sales/Service aren't accountants, so the page says "Owed"/"Paid", not Dr/Cr.
-const ENTRY_LABEL = { credit: "Owed", debit: "Paid" };
+// "Credit" = owed to the party (an OEM bill, a payout): Dena hai (Cr). "Debit" = already paid to them: Diya (Dr).
+// Said in Hindi and in accounts terms together, so Sales/Service and Accounts both read it the same way.
+const ENTRY_LABEL = { credit: "Dena hai (Cr)", debit: "Diya (Dr)" };
 const ENTRY_STYLE = { credit: "bg-rose-100 text-rose-700", debit: "bg-emerald-100 text-emerald-700" };
 
 function canCoordinateWithVendor(user) {
@@ -209,16 +209,19 @@ export default function LedgerDetail() {
             <div className="text-lg font-bold">{data.opening_balance != null ? fmtMoney(data.opening_balance) : "—"}</div>
           </div>
           <div className="rounded-md border border-slate-200 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Total owed</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Kul Dena hai (Cr)</div>
             <div className="text-lg font-bold text-rose-700">{fmtMoney(data.total_credit)}</div>
+            <div className="text-xs text-slate-500">Humein jitna dena tha</div>
           </div>
           <div className="rounded-md border border-slate-200 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Total paid</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Kul Diya (Dr)</div>
             <div className="text-lg font-bold text-emerald-700">{fmtMoney(data.total_debit)}</div>
+            <div className="text-xs text-slate-500">Jitna humne chuka diya</div>
           </div>
           <div className="rounded-md border border-brand-300 bg-brand-50 p-3">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Balance — we owe</div>
-            <div className="text-lg font-bold">{fmtMoney(data.balance)}</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Balance: {Number(data.balance) < 0 ? "Lena hai (Dr)" : Number(data.balance) > 0 ? "Dena hai (Cr)" : "Nil"}</div>
+            <div className="text-lg font-bold">{fmtMoney(Math.abs(Number(data.balance || 0)))}</div>
+            <div className="text-xs text-slate-500">{Number(data.balance) < 0 ? "Humein ye party se lena hai" : Number(data.balance) > 0 ? "Humein ye party ko dena hai" : "Kuch baki nahi"}</div>
           </div>
         </div>
 
@@ -306,8 +309,8 @@ export default function LedgerDetail() {
               <div className="w-40">
                 <label className="text-xs uppercase tracking-wide text-slate-500">Type</label>
                 <select value={openingType} onChange={(e) => setOpeningType(e.target.value)} className={inputClass()}>
-                  <option value="credit">Owed (we owe them)</option>
-                  <option value="debit">Paid (they owe us)</option>
+                  <option value="credit">Dena hai (Cr) — humein dena hai</option>
+                  <option value="debit">Lena hai (Dr) — unse lena hai</option>
                 </select>
               </div>
               <button type="button" disabled={busy} onClick={saveOpening} className="mb-0.5 rounded-md border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50">Save</button>
@@ -330,8 +333,8 @@ export default function LedgerDetail() {
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Add an entry</p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <select value={entryType} onChange={(e) => setEntryType(e.target.value)} className={inputClass()}>
-                  <option value="debit">Paid (reduces balance)</option>
-                  <option value="credit">Owed (increases balance)</option>
+                  <option value="debit">Diya (Dr) — balance kam hoga</option>
+                  <option value="credit">Dena hai (Cr) — balance badhega</option>
                 </select>
                 <input type="number" min="0" placeholder="Amount (₹)" value={entryAmount} onChange={(e) => setEntryAmount(e.target.value)} className={inputClass()} />
                 <input placeholder="Description" value={entryDesc} onChange={(e) => setEntryDesc(e.target.value)} className={`${inputClass()} sm:col-span-2`} />

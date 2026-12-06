@@ -491,7 +491,7 @@ export default function AccountsDashboard() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-semibold text-slate-800">Accounts Dashboard</h1>
-        <p className="text-sm text-slate-500">What's owed, what's been paid, and who's overdue — across every vendor and engineer.</p>
+        <p className="text-sm text-slate-500">Kya dena hai, kya diya, aur kaun overdue hai: har vendor, courier aur engineer ka.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -563,7 +563,7 @@ export default function AccountsDashboard() {
                 <td className="px-3 py-2">
                   <span className="inline-flex rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">{r.overdue_days}d</span>
                 </td>
-                <td className="px-3 py-2 text-right font-mono">{fmtMoney(r.balance)}</td>
+                <td className="px-3 py-2 text-right font-mono">{fmtMoney(Math.abs(Number(r.balance || 0)))}<span className="ml-1 text-[10px] font-sans font-semibold text-slate-500">{Number(r.balance) < 0 ? "Lena hai (Dr)" : Number(r.balance) > 0 ? "Dena hai (Cr)" : ""}</span></td>
               </tr>
             ))}
           </tbody>
