@@ -100,6 +100,26 @@ class OrderSaveTests(unittest.TestCase):
         self.assertIn("LRN No", transit.json()["detail"])
         self.assertEqual(self.put(self.oid, status="In Transit", lrn_no="LR-77").status_code, 200)
 
+    def test_oem_bill_needs_enough_advance_from_the_vendor(self):
+        from app.models.account_ledger import AccountLedgerEntry
+        from app.models.vendor import Vendor
+
+        db = self.Session()
+        v = Vendor(name_of_firm="Adv Vendor", vendor_code="ADV1", email="adv@v.in")
+        db.add(v)
+        db.flush()
+        db.add(AccountLedgerEntry(party_type="vendor", party_id=v.id, entry_type="credit", amount=100000, description="Opening balance", source_type="opening_balance", entry_date=date(2026, 12, 1)))
+        db.commit()
+        vid = v.id
+        full = dict(vendor_id=vid, status="Shipped", oem_bill_no="B/1", oem_bill_line_no="1", oem_bill_qty=2, courier_id=self.courier_id, freight_amount=0)
+        short = self.put(self.oid, oem_bill_amount=150000, **full)
+        self.assertEqual(short.status_code, 400, short.text)
+        self.assertIn("Short by Rs. 50,000.00", short.json()["detail"])
+        self.assertEqual(self.put(self.oid, oem_bill_amount=100000, **full).status_code, 200)
+        # the bill is now a Debit; this order's own bill is not counted when it is changed, so lowering and re-saving work
+        self.assertEqual(self.put(self.oid, oem_bill_amount=90000).status_code, 200)
+        self.assertEqual(self.put(self.oid, oem_bill_amount=100001).status_code, 400)
+
     def test_the_mobile_number_is_a_must_when_an_order_is_saved(self):
         r = self.put(self.oid, customer_contact="")
         self.assertEqual(r.status_code, 400, r.text)

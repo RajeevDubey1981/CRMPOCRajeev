@@ -92,6 +92,38 @@ def _resolve_user_name(db: Session, user_id: int | None) -> str | None:
     return u.name if u else None
 
 
+def _require_advance_for_oem_bill(db: Session, order: Order, data: dict) -> None:
+    """From 6 Dec 2026: an OEM Bill Amount can be saved only if the vendor's advance (the Dena hai balance,
+    opening balance included, not counting this order's own bill) is equal to or more than the amount.
+    Only checked when the amount is being set or raised, so re-saving an old order with its bill unchanged,
+    lowering a bill or removing it is never blocked."""
+    from decimal import Decimal
+
+    from app.models.account_ledger import AccountLedgerEntry
+    from app.services.account_ledger import compute_balance
+
+    if "oem_bill_amount" not in data or data["oem_bill_amount"] is None:
+        return
+    new = Decimal(str(data["oem_bill_amount"]))
+    old = Decimal(str(order.oem_bill_amount)) if order.oem_bill_amount is not None else Decimal("0")
+    vendor_id = data.get("vendor_id", order.vendor_id)
+    if new <= 0 or vendor_id is None or (new <= old and vendor_id == order.vendor_id):
+        return
+    entries = db.scalars(select(AccountLedgerEntry).where(
+        AccountLedgerEntry.party_type == "vendor", AccountLedgerEntry.party_id == vendor_id,
+        ~((AccountLedgerEntry.source_type == "oem_bill") & (AccountLedgerEntry.source_id == order.id)),
+    )).all()
+    advance = compute_balance(list(entries))
+    if advance >= new:
+        return
+    vendor = db.get(Vendor, vendor_id)
+    raise HTTPException(
+        status.HTTP_400_BAD_REQUEST,
+        f"Cannot save yet: {vendor.name_of_firm if vendor else 'the vendor'} has an advance of Rs. {advance:,.2f} but the OEM bill is "
+        f"Rs. {new:,.2f}. Short by Rs. {new - advance:,.2f}. Ask Accounts to add the advance (Credit) to the vendor ledger first.",
+    )
+
+
 def _sync_oem_bill_ledger_entry(db: Session, order: Order) -> None:
     """Keeps the vendor's ledger (AccountLedgerEntry) in step with the order's OEM Bill Amount: one
     Debit entry (Lena hai: the vendor owes INDcool the bill) per order, created the first time an amount is set, updated in place (never
@@ -1983,6 +2015,9 @@ def update_order(
             if dup:
                 field_label = "Return LR No" if lrn_field == "return_lrn_no" else "LRN No"
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{field_label} '{lrn_value.strip()}' is already used on order {dup.order_no or dup.id}")
+
+    if user.role != "vendor":
+        _require_advance_for_oem_bill(db, order, data)
 
     for field, value in data.items():
         if field == "courier_id":
