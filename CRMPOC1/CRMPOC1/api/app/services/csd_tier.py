@@ -1,10 +1,18 @@
-"""The buyer-tier rule shared by Orders, Sales leads and Marketing audiences: a tier is only
-meaningful on a CSD or GeM record, and only one of its own values. Used as a backstop so a bad
-tier/market combination can never be written, no matter which write path it comes through."""
+"""The buyer-type rule shared by Orders, Sales leads and Marketing audiences: a buyer type belongs to a market, and
+only one of that market's own values is accepted. Used as a backstop so a bad market/type combination can never be
+written, no matter which write path it comes through. The stored field is still called csd_tier (20 characters).
+
+Keep this the same as ui/src/constants/buyerTypes.js."""
 
 CSD_TIERS_BY_MARKET = {
     "csd": {"retailer", "end"},
-    "gem": {"vendor", "customer"},
+    "gem": {"vendor", "customer", "seller"},
+    "retail": {"shop", "consumer", "marketplace"},
+    "dealer": {"dealer", "distributor", "subdealer"},
+    "spare": {"franchisee", "engineer", "dealer", "end"},
+    "tender": {"govt", "psu", "contractor"},
+    "corp": {"corporate", "builder", "consultant", "institution"},
+    "export": {"importer", "end"},
 }
 
 

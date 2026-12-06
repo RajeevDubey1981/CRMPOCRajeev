@@ -11,6 +11,7 @@ import { packOrder } from "../../components/parcelPack.js";
 import { ordersApi } from "../../api/orders.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { fmtIST } from "../../utils/time.js";
+import { BUYER_TYPES_BY_MARKET, buyerTypeLabel, hasBuyerTypes } from "../../constants/buyerTypes.js";
 
 const ORDER_STATUSES = ["Pending", "Shipped", "In Transit", "Delivered", "Returned", "Cancelled"];
 
@@ -113,14 +114,6 @@ const MARKET_OPTIONS = [
   { value: "corp", label: "Corporate / project" },
   { value: "export", label: "Export" },
 ];
-const CSD_TIER_OPTIONS = [
-  { value: "retailer", label: "Retailer (depot / URC / canteen)" },
-  { value: "end", label: "End customer" },
-  { value: "vendor", label: "GeM Vendor" },
-  { value: "customer", label: "GeM Customer" },
-  { value: "unset", label: "Unset -- needs a look" },
-];
-
 export default function OrderList() {
   const navigate = useNavigate();
   const openOrder = (o) => packOrder(o.order_no || `Order ${o.id}`, () => navigate(`/orders/${o.id}`));
@@ -283,19 +276,17 @@ export default function OrderList() {
               <option key={m.value} value={m.value}>{m.label}</option>
             ))}
           </select>
-          {(filters.market === "csd" || filters.market === "gem") && (
+          {hasBuyerTypes(filters.market) && (
             <select
               value={filters.csd_tier}
               onChange={(e) => { setFilters((f) => ({ ...f, csd_tier: e.target.value })); setPage(1); }}
               disabled={loading}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:bg-slate-50"
             >
-              <option value="">Any tier</option>
-              {CSD_TIER_OPTIONS
-                .filter((t) => filters.market === "gem" ? ["vendor", "customer", "unset"].includes(t.value) : !["vendor", "customer"].includes(t.value))
-                .map((t) => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
-                ))}
+              <option value="">Any buyer type</option>
+              {[...BUYER_TYPES_BY_MARKET[filters.market], { value: "unset", label: "Unset -- needs a look" }].map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
             </select>
           )}
         </div>
@@ -370,9 +361,9 @@ export default function OrderList() {
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
                         {MARKET_OPTIONS.find((m) => m.value === o.market)?.label || o.market}
                       </span>
-                      {(o.market === "csd" || o.market === "gem") && (
+                      {hasBuyerTypes(o.market) && (
                         <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${o.csd_tier ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                          {CSD_TIER_OPTIONS.find((t) => t.value === o.csd_tier)?.label.split(" (")[0] || "Unset"}
+                          {buyerTypeLabel(o.market, o.csd_tier)?.split(" (")[0] || "Unset"}
                         </span>
                       )}
                     </div>

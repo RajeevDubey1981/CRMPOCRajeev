@@ -29,6 +29,7 @@ import InstallationStatusEdit from "../installations/InstallationStatusEdit.jsx"
 import { ENGINEER_ASSIGNMENT_HINT, formatEngineerOptionLabel } from "../../utils/engineerAssignment.js";
 import { fmtIST } from "../../utils/time.js";
 import { VENDOR_NEXT, contactError, shippingProblems, SHIPPED_STATUSES, LRN_STATUSES } from "../../utils/orderRules.js";
+import { BUYER_TYPES_BY_MARKET, buyerTypeLabel, hasBuyerTypes } from "../../constants/buyerTypes.js";
 
 const WORK_STARTED_STATUSES = new Set([
   "In Progress", "Completed", "Settlement Pending", "Settlement Approved", "Rejected",
@@ -46,17 +47,6 @@ const MARKET_OPTIONS = [
   { value: "export", label: "Export" },
 ];
 const MARKET_LABELS = Object.fromEntries(MARKET_OPTIONS.map((o) => [o.value, o.label]));
-const CSD_TIER_OPTIONS_BY_MARKET = {
-  csd: [
-    { value: "retailer", label: "Retailer (depot / URC / canteen)" },
-    { value: "end", label: "End customer" },
-  ],
-  gem: [
-    { value: "vendor", label: "GeM Vendor" },
-    { value: "customer", label: "GeM Customer" },
-  ],
-};
-const CSD_TIER_LABELS = { retailer: "Retailer", end: "End customer", vendor: "GeM Vendor", customer: "GeM Customer" };
 const VENDOR_POST_SHIPMENT_STATUSES = new Set(["Shipped", "In Transit", "Delivered", "Returned", "Completed"]);
 const VENDOR_LOCKED_SHIPMENT_STATUSES = new Set(["Shipped", "In Transit"]);
 
@@ -1333,7 +1323,7 @@ export default function OrderDetail() {
             <Field label="Contact" value={order.vendor_contact_mobile} mono />
             <Field label="Email" value={order.vendor_email} />
             <Field label="Market" value={MARKET_LABELS[order.market] || order.market} />
-            <Field label="Buyer tier" value={CSD_TIER_LABELS[order.csd_tier] || "Unset — needs a look"} />
+            <Field label="Buyer type" value={buyerTypeLabel(order.market, order.csd_tier) || "Unset — needs a look"} />
           </div>
         </section>
       )}
@@ -2258,7 +2248,7 @@ export default function OrderDetail() {
               <label className={labelClass}>Market</label>
               <select
                 value={editForm.market}
-                onChange={(e) => setEditForm((f) => ({ ...f, market: e.target.value, csd_tier: ["csd", "gem"].includes(e.target.value) ? f.csd_tier : "" }))}
+                onChange={(e) => setEditForm((f) => ({ ...f, market: e.target.value, csd_tier: (BUYER_TYPES_BY_MARKET[e.target.value] || []).some((t) => t.value === f.csd_tier) ? f.csd_tier : "" }))}
                 disabled={isVendor && !canVendorEditPendingDetails}
                 className={fieldClass}
               >
@@ -2268,9 +2258,9 @@ export default function OrderDetail() {
                 ))}
               </select>
             </div>
-            {(editForm.market === "csd" || editForm.market === "gem") && (
+            {hasBuyerTypes(editForm.market) && (
               <div>
-                <label className={labelClass}>Buyer tier</label>
+                <label className={labelClass}>Buyer type</label>
                 <select
                   value={editForm.csd_tier}
                   onChange={(e) => setEF("csd_tier", e.target.value)}
@@ -2278,7 +2268,7 @@ export default function OrderDetail() {
                   className={fieldClass}
                 >
                   <option value="">Unset — needs a look</option>
-                  {CSD_TIER_OPTIONS_BY_MARKET[editForm.market].map((t) => (
+                  {BUYER_TYPES_BY_MARKET[editForm.market].map((t) => (
                     <option key={t.value} value={t.value}>{t.label}</option>
                   ))}
                 </select>
