@@ -1437,6 +1437,12 @@ def get_order(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    # Accounts and Audit work from the ledger and may open the order behind a ledger line, to read it only.
+    if (user.role or "").strip().lower() in {"accounts", "audit"}:
+        order = db.get(Order, order_id)
+        if order is None or order.deleted_at is not None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+        return _hydrate_order(db, order)
     order = _load_order(db, user, order_id)
     return _hydrate_order(db, order)
 

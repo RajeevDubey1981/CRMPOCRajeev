@@ -5,6 +5,10 @@ import { accountLedgerApi } from "../../api/accountLedger.js";
 import { ordersApi } from "../../api/orders.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { fmtIST } from "../../utils/time.js";
+import { roleKey as normalizedRole, isSystemAdminRole } from "../../utils/roles.js";
+
+// ledger lines whose source is an order: the line opens that order
+const ORDER_SOURCES = ["oem_bill", "freight", "return", "return_freight"];
 
 function inputClass() {
   return "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500";
@@ -102,6 +106,11 @@ function VendorExpenseRaisePanel({ vendorId }) {
 
 export default function LedgerDetail() {
   const { partyType, id } = useParams();
+  const { user: viewer } = useAuth();
+  // Admin, Sub Admin, Accounts and Audit (and anyone with the orders permission) can open the order behind a line
+  const canOpenOrder = isSystemAdminRole(viewer?.role)
+    || ["sub_admin", "accounts", "audit"].includes(normalizedRole(viewer?.role))
+    || (viewer?.permissions || []).some((p) => p.module === "orders" && p.can_view);
   const partyId = Number(id);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -371,7 +380,11 @@ export default function LedgerDetail() {
               ) : [...data.entries].reverse().map((e) => (
                 <tr key={e.id}>
                   <td className="px-3 py-2 text-xs">{fmtDate(e.entry_date)}</td>
-                  <td className="px-3 py-2">{e.description}</td>
+                  <td className="px-3 py-2">
+                    {canOpenOrder && ORDER_SOURCES.includes(e.source_type) && e.source_id ? (
+                      <Link to={`/orders/${e.source_id}`} className="text-brand-600 hover:underline" title="Open the order">{e.description}</Link>
+                    ) : e.description}
+                  </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{e.source_type.replace(/_/g, " ")}</td>
                   <td className="px-3 py-2">
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ENTRY_STYLE[e.entry_type]}`}>{ENTRY_LABEL[e.entry_type]}</span>

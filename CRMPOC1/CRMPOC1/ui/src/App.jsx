@@ -79,7 +79,7 @@ import VendorRequest from "./pages/bids/VendorRequest.jsx";
 import BidCalendar from "./pages/bids/BidCalendar.jsx";
 import MarketingRoutes from "./pages/marketing/MarketingRoutes.jsx";
 import SalesRoutes from "./pages/sales/SalesRoutes.jsx";
-import { canActOnInstallationPayments, isOperationsAdminRole, isServiceTeamRole, isSubAdminRole, isSystemAdminRole } from "./utils/roles.js";
+import { canActOnInstallationPayments, isOperationsAdminRole, isServiceTeamRole, isSubAdminRole, isSystemAdminRole, roleKey } from "./utils/roles.js";
 
 function OperationsAdminRoute({ children }) {
   const { user } = useAuth();
@@ -133,6 +133,20 @@ function PermissionOrPaymentChainRoute({ module, action = "can_view", children }
   const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
   const allowed = permissions.some((permission) => permission.module === module && permission[action]);
   if (!allowed) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+}
+
+// An order opened from a ledger line: Admin, Sub Admin, Accounts and Audit may, besides whoever has the orders permission.
+function OrderViewRoute({ children }) {
+  const { user } = useAuth();
+  const key = roleKey(user?.role);
+  if (isSystemAdminRole(user?.role) || ["sub_admin", "accounts", "audit"].includes(key)) {
+    return children;
+  }
+  const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
+  if (!permissions.some((permission) => permission.module === "orders" && permission.can_view)) {
     return <Navigate to="/dashboard" replace />;
   }
   return children;
@@ -244,7 +258,7 @@ export default function App() {
         <Route path="/couriers/:id/rate-card" element={<OperationsAdminRoute><CourierRateCard /></OperationsAdminRoute>} />
         <Route path="/orders" element={<PermissionRoute module="orders"><OrderList /></PermissionRoute>} />
         <Route path="/orders/new" element={<PermissionRoute module="orders" action="can_create"><OrderCreate /></PermissionRoute>} />
-        <Route path="/orders/:id" element={<PermissionRoute module="orders"><OrderDetail /></PermissionRoute>} />
+        <Route path="/orders/:id" element={<OrderViewRoute><OrderDetail /></OrderViewRoute>} />
         <Route path="/installations" element={<PermissionRoute module="installations"><InstallationList /></PermissionRoute>} />
         <Route path="/installations/payment-queue" element={<PaymentQueueRoute><PaymentQueue /></PaymentQueueRoute>} />
         <Route path="/installations/new" element={<PermissionRoute module="installations" action="can_create"><InstallationCreate /></PermissionRoute>} />
