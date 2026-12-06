@@ -103,6 +103,51 @@ class MetaTests(unittest.TestCase):
             self.assertEqual((r.status_code, r.json()[0]["name"]), (200, "Dubai push"))
             self.assertEqual(self.get("/api/marketing/meta/campaigns?account=222", self.mktm).status_code, 403)
 
+    def connect_person(self, person_id, name, token, accounts):
+        with patch.object(meta, "exchange_code", return_value={"access_token": token, "expires_in": 5_000_000}),                 patch.object(meta, "me", return_value={"id": person_id, "name": name}),                 patch.object(meta, "ad_accounts", return_value=accounts):
+            self.assertEqual(self.callback(self.admin).status_code, 307)
+
+    def test_a_second_login_is_added_next_to_the_first_and_the_same_person_replaces_only_their_own(self):
+        self.configure()
+        self.connect_person("77", "Rajeev Dubey", "TOKEN-A", [{"account_id": "111", "name": "INDcool Ads", "currency": "INR"}])
+        self.connect_person("88", "Dhananjai Singh", "TOKEN-B", [{"account_id": "333", "name": "Second Page Ads", "currency": "INR"}])
+        st = self.get("/api/marketing/meta/status", self.admin).json()
+        self.assertEqual([c["name"] for c in st["connections"]], ["Rajeev Dubey", "Dhananjai Singh"])
+        self.assertTrue(st["connected"])
+        first_ids = [c["id"] for c in st["connections"]]
+        self.connect_person("77", "Rajeev Dubey", "TOKEN-A2", [{"account_id": "111", "name": "INDcool Ads", "currency": "INR"}])
+        again = self.get("/api/marketing/meta/status", self.admin).json()["connections"]
+        self.assertEqual([c["name"] for c in again], ["Dhananjai Singh", "Rajeev Dubey"], "the same person is replaced, not doubled")
+        self.assertEqual(again[0]["id"], first_ids[1], "the other login was left alone")
+
+    def test_ad_accounts_of_every_login_are_listed_and_a_campaign_uses_the_right_login(self):
+        self.configure()
+        self.connect_person("77", "Rajeev Dubey", "TOKEN-A", [{"account_id": "111", "name": "INDcool Ads", "currency": "INR"}])
+        self.connect_person("88", "Dhananjai Singh", "TOKEN-B", [{"account_id": "333", "name": "Second Page Ads", "currency": "INR"}])
+
+        def accounts_for(token, *a, **k):
+            return {"TOKEN-A": [{"account_id": "111", "name": "INDcool Ads", "currency": "INR"}], "TOKEN-B": [{"account_id": "333", "name": "Second Page Ads", "currency": "INR"}]}[token]
+
+        with patch.object(meta, "ad_accounts", side_effect=accounts_for):
+            rows = self.get("/api/marketing/meta/ad-accounts", self.mktm).json()
+        self.assertEqual({r["id"]: r["login"] for r in rows}, {"111": "Rajeev Dubey", "333": "Dhananjai Singh"})
+        self.assertEqual(self.put("/api/marketing/meta/ad-accounts/333?in_use=true", {}, self.admin).status_code, 200)
+        with patch.object(meta, "campaigns", return_value=[]) as camp:
+            self.assertEqual(self.get("/api/marketing/meta/campaigns?account=333", self.mktm).status_code, 200)
+        self.assertEqual(camp.call_args.args[0], "TOKEN-B", "the account belongs to the second login, so its token is used")
+
+    def test_one_login_can_be_disconnected_and_the_other_stays(self):
+        self.configure()
+        self.connect_person("77", "Rajeev Dubey", "TOKEN-A", [])
+        self.connect_person("88", "Dhananjai Singh", "TOKEN-B", [])
+        conns = self.get("/api/marketing/meta/status", self.admin).json()["connections"]
+        r = self.client.post(f"/api/marketing/meta/disconnect?channel_id={conns[0]['id']}", headers=self.h(self.admin))
+        self.assertEqual((r.status_code, r.json()["connected"]), (200, True))
+        left = self.get("/api/marketing/meta/status", self.admin).json()["connections"]
+        self.assertEqual([c["name"] for c in left], ["Dhananjai Singh"])
+        self.client.post("/api/marketing/meta/disconnect", headers=self.h(self.admin))
+        self.assertFalse(self.get("/api/marketing/meta/status", self.admin).json()["connected"], "no id: every login goes")
+
     def test_disconnect_wipes_the_token(self):
         self.connect_as_admin()
         self.assertEqual(self.client.post("/api/marketing/meta/disconnect", headers=self.h(self.mktm)).status_code, 403)

@@ -205,8 +205,18 @@ def update_settings(body: SettingsIn, ctx: Ctx = Depends(get_ctx), mdb: Session 
 
 
 # ---------------- Meta: log in, ad accounts, campaigns (read only in this release) ----------------
-def _meta_channel(mdb: Session) -> MkChannel | None:
-    return mdb.scalar(select(MkChannel).where(MkChannel.platform == "meta", MkChannel.status != "removed").order_by(MkChannel.id.desc()))
+# More than one Meta login can be connected at the same time (for example the company's login and another person's). Connecting
+# the same person again replaces that person's login; connecting a different person adds one.
+def _meta_channels(mdb: Session) -> list[MkChannel]:
+    return list(mdb.scalars(select(MkChannel).where(MkChannel.platform == "meta", MkChannel.status != "removed").order_by(MkChannel.id)))
+
+
+def _meta_channel(mdb: Session, channel_id: int | None = None) -> MkChannel | None:
+    """One connected login: the one asked for, else the most recent."""
+    rows = _meta_channels(mdb)
+    if channel_id is not None:
+        return next((c for c in rows if c.id == channel_id), None)
+    return rows[-1] if rows else None
 
 
 def _meta_token(ch: MkChannel) -> str:
@@ -219,21 +229,44 @@ def _meta_token(ch: MkChannel) -> str:
     return token
 
 
+def _days_left(ch: MkChannel) -> int | None:
+    return (ch.token_expires_at.replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).days if ch.token_expires_at else None
+
+
+def _store_meta_login(mdb: Session, *, who: dict, token: str, expires_in, accounts: list, user_id: int, user_name: str, fallback_name: str = "") -> MkChannel:
+    """Save one login (encrypted). The same person connecting again replaces their earlier login; another person is added."""
+    for old in _meta_channels(mdb):
+        if who.get("id") and old.ext_user_id == who.get("id"):
+            old.status = "removed"
+            old.token_enc = None
+    ch = MkChannel(
+        platform="meta", ext_user_id=who.get("id"), ext_name=who.get("name", "") or fallback_name, token_enc=secrets_box.seal({"access_token": token}),
+        token_expires_at=(datetime.now(timezone.utc) + timedelta(seconds=expires_in)) if expires_in else None,
+        scopes=",".join(meta.SCOPES_READ), status="connected", connected_by=user_id,
+    )
+    mdb.add(ch)
+    mdb.flush()
+    for a in accounts:
+        mdb.add(MkChannelAsset(channel_id=ch.id, kind="ad_account", ext_id=str(a.get("account_id")), name=a.get("name", ""), currency=a.get("currency"), in_use=len(accounts) == 1))
+    mdb.add(MkTickHistory(role_key=None, crm_user_id=user_id, tick_key="meta_connected", allowed=True, by_user_id=user_id, by_name=user_name))
+    return ch
+
+
 @router.get("/meta/status")
 def meta_status(ctx: Ctx = Depends(get_ctx), mdb: Session = Depends(get_marketing_db)):
     if not (ctx.has("cost") or ctx.has("connect")):
         raise HTTPException(403, "You do not have this tick in Marketing")
-    ch = _meta_channel(mdb)
-    days = None
-    if ch and ch.token_expires_at:
-        days = (ch.token_expires_at.replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).days
+    channels = _meta_channels(mdb)
+    ch = channels[-1] if channels else None
+    days = [d for d in (_days_left(c) for c in channels) if d is not None]
     return {
         "configured": meta.configured(),
-        "connected": bool(ch and ch.status == "connected"),
+        "connected": any(c.status == "connected" for c in channels),
         "status": ch.status if ch else "not connected",
-        "name": ch.ext_name if ch else None,
+        "name": ", ".join(c.ext_name for c in channels) if channels else None,
         "scopes": ch.scopes.split(",") if ch and ch.scopes else [],
-        "days_left": days,
+        "days_left": min(days) if days else None,
+        "connections": [{"id": c.id, "name": c.ext_name, "status": c.status, "days_left": _days_left(c)} for c in channels],
         "can_connect": ctx.has("connect"),
         "redirect_uri": meta.settings.meta_redirect_uri if ctx.has("connect") else None,
     }
@@ -274,19 +307,7 @@ def meta_callback(code: str = "", state: str = "", error: str = "", error_descri
             accounts = meta.ad_accounts(got["access_token"])
         except meta.MetaError:
             return RedirectResponse(f"{base}?meta=failed")
-        for old in mdb.scalars(select(MkChannel).where(MkChannel.platform == "meta", MkChannel.status != "removed")):
-            old.status = "removed"
-            old.token_enc = None
-        ch = MkChannel(
-            platform="meta", ext_user_id=who.get("id"), ext_name=who.get("name", ""), token_enc=secrets_box.seal({"access_token": got["access_token"]}),
-            token_expires_at=(datetime.now(timezone.utc) + timedelta(seconds=got["expires_in"])) if got["expires_in"] else None,
-            scopes=",".join(meta.SCOPES_READ), status="connected", connected_by=user_id,
-        )
-        mdb.add(ch)
-        mdb.flush()
-        for a in accounts:
-            mdb.add(MkChannelAsset(channel_id=ch.id, kind="ad_account", ext_id=str(a.get("account_id")), name=a.get("name", ""), currency=a.get("currency"), in_use=len(accounts) == 1))
-        mdb.add(MkTickHistory(role_key=None, crm_user_id=user_id, tick_key="meta_connected", allowed=True, by_user_id=user_id, by_name="Meta login"))
+        _store_meta_login(mdb, who=who, token=got["access_token"], expires_in=got["expires_in"], accounts=accounts, user_id=user_id, user_name="Meta login")
         mdb.commit()
     finally:
         mdb.close()
@@ -311,59 +332,62 @@ def meta_system_token(body: SystemTokenIn, ctx: Ctx = Depends(require("connect")
         accounts = meta.ad_accounts(token)
     except meta.MetaError as exc:
         raise HTTPException(400, f"Meta did not accept this token: {exc}")
-    for old in mdb.scalars(select(MkChannel).where(MkChannel.platform == "meta", MkChannel.status != "removed")):
-        old.status = "removed"
-        old.token_enc = None
-    ch = MkChannel(
-        platform="meta", ext_user_id=who.get("id"), ext_name=who.get("name", "") or "System user", token_enc=secrets_box.seal({"access_token": token}),
-        token_expires_at=None, scopes=",".join(meta.SCOPES_READ), status="connected", connected_by=ctx.user.id,
-    )
-    mdb.add(ch)
-    mdb.flush()
-    for a in accounts:
-        mdb.add(MkChannelAsset(channel_id=ch.id, kind="ad_account", ext_id=str(a.get("account_id")), name=a.get("name", ""), currency=a.get("currency"), in_use=len(accounts) == 1))
-    mdb.add(MkTickHistory(role_key=None, crm_user_id=ctx.user.id, tick_key="meta_connected", allowed=True, by_user_id=ctx.user.id, by_name=ctx.user.name))
+    ch = _store_meta_login(mdb, who=who, token=token, expires_in=None, accounts=accounts, user_id=ctx.user.id, user_name=ctx.user.name, fallback_name="System user")
     mdb.commit()
     return {"connected": True, "name": ch.ext_name, "ad_accounts": len(accounts)}
 
 
 @router.post("/meta/disconnect")
-def meta_disconnect(ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
-    ch = _meta_channel(mdb)
-    if ch:
+def meta_disconnect(channel_id: int | None = Query(None), ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
+    """Disconnect one login (channel_id), or every Meta login when none is named."""
+    rows = [c for c in _meta_channels(mdb) if channel_id is None or c.id == channel_id]
+    for ch in rows:
         ch.status = "removed"
         ch.token_enc = None
         mdb.add(MkTickHistory(role_key=None, crm_user_id=ctx.user.id, tick_key="meta_disconnected", allowed=False, by_user_id=ctx.user.id, by_name=ctx.user.name))
+    if rows:
         mdb.commit()
-    return {"connected": False}
+    return {"connected": any(c.status == "connected" for c in _meta_channels(mdb))}
 
 
 @router.get("/meta/ad-accounts")
 def meta_ad_accounts(ctx: Ctx = Depends(require("cost")), mdb: Session = Depends(get_marketing_db)):
-    ch = _meta_channel(mdb)
-    if ch is None or ch.status != "connected":
+    """The ad accounts of every connected login, each marked with the login it came from."""
+    channels = [c for c in _meta_channels(mdb) if c.status == "connected"]
+    if not channels:
         raise HTTPException(409, "Meta is not connected")
-    token = _meta_token(ch)
-    try:
-        live = {str(a.get("account_id")): a for a in meta.ad_accounts(token)}
-    except meta.MetaError as exc:
-        raise HTTPException(502, str(exc))
-    mine = {a.ext_id: a for a in mdb.scalars(select(MkChannelAsset).where(MkChannelAsset.channel_id == ch.id, MkChannelAsset.kind == "ad_account"))}
     out = []
-    for ext_id, a in live.items():
-        row = mine.get(ext_id)
-        if row is None:
-            row = MkChannelAsset(channel_id=ch.id, kind="ad_account", ext_id=ext_id, name=a.get("name", ""), currency=a.get("currency"), in_use=False)
-            mdb.add(row)
-        out.append({"id": ext_id, "name": a.get("name", ""), "currency": a.get("currency"), "status": a.get("account_status"), "amount_spent": a.get("amount_spent"), "business": (a.get("business") or {}).get("name"), "in_use": row.in_use})
+    failure: HTTPException | None = None
+    for ch in channels:
+        try:
+            token = _meta_token(ch)
+            live = {str(a.get("account_id")): a for a in meta.ad_accounts(token)}
+        except HTTPException as exc:
+            failure = exc
+            continue
+        except meta.MetaError as exc:
+            failure = HTTPException(502, str(exc))
+            continue
+        mine = {a.ext_id: a for a in mdb.scalars(select(MkChannelAsset).where(MkChannelAsset.channel_id == ch.id, MkChannelAsset.kind == "ad_account"))}
+        for ext_id, a in live.items():
+            row = mine.get(ext_id)
+            if row is None:
+                row = MkChannelAsset(channel_id=ch.id, kind="ad_account", ext_id=ext_id, name=a.get("name", ""), currency=a.get("currency"), in_use=False)
+                mdb.add(row)
+            out.append({
+                "id": ext_id, "name": a.get("name", ""), "currency": a.get("currency"), "status": a.get("account_status"), "amount_spent": a.get("amount_spent"),
+                "business": (a.get("business") or {}).get("name"), "in_use": row.in_use, "channel_id": ch.id, "login": ch.ext_name,
+            })
     mdb.commit()
+    if not out and failure is not None:
+        raise failure
     return out
 
 
 @router.get("/meta/diagnose")
-def meta_diagnose(ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
-    """For Admin: what Meta gave the saved login, in words that help find why an ad account is missing."""
-    ch = _meta_channel(mdb)
+def meta_diagnose(channel_id: int | None = Query(None), ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
+    """For Admin: what Meta gave a saved login, in words that help find why an ad account is missing."""
+    ch = _meta_channel(mdb, channel_id)
     if ch is None or ch.status != "connected":
         raise HTTPException(409, "Meta is not connected")
     token = _meta_token(ch)
@@ -374,9 +398,9 @@ def meta_diagnose(ctx: Ctx = Depends(require("connect")), mdb: Session = Depends
 
 
 @router.put("/meta/ad-accounts/{ext_id}")
-def meta_use_ad_account(ext_id: str, in_use: bool = Query(...), ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
-    ch = _meta_channel(mdb)
-    row = mdb.scalar(select(MkChannelAsset).where(MkChannelAsset.channel_id == (ch.id if ch else 0), MkChannelAsset.kind == "ad_account", MkChannelAsset.ext_id == ext_id))
+def meta_use_ad_account(ext_id: str, in_use: bool = Query(...), channel_id: int | None = Query(None), ctx: Ctx = Depends(require("connect")), mdb: Session = Depends(get_marketing_db)):
+    ids = [c.id for c in _meta_channels(mdb) if channel_id is None or c.id == channel_id]
+    row = mdb.scalar(select(MkChannelAsset).where(MkChannelAsset.channel_id.in_(ids or [0]), MkChannelAsset.kind == "ad_account", MkChannelAsset.ext_id == ext_id))
     if row is None:
         raise HTTPException(404, "Ad account not found")
     row.in_use = in_use
@@ -386,13 +410,16 @@ def meta_use_ad_account(ext_id: str, in_use: bool = Query(...), ctx: Ctx = Depen
 
 @router.get("/meta/campaigns")
 def meta_campaigns(account: str = Query(..., min_length=3, max_length=40), ctx: Ctx = Depends(require("cost")), mdb: Session = Depends(get_marketing_db)):
-    ch = _meta_channel(mdb)
-    if ch is None or ch.status != "connected":
+    channels = {c.id: c for c in _meta_channels(mdb) if c.status == "connected"}
+    if not channels:
         raise HTTPException(409, "Meta is not connected")
-    allowed = {a.ext_id for a in mdb.scalars(select(MkChannelAsset).where(MkChannelAsset.channel_id == ch.id, MkChannelAsset.kind == "ad_account", MkChannelAsset.in_use.is_(True)))}
-    if account.removeprefix("act_") not in allowed:
+    asset = mdb.scalar(select(MkChannelAsset).where(
+        MkChannelAsset.channel_id.in_(list(channels)), MkChannelAsset.kind == "ad_account",
+        MkChannelAsset.ext_id == account.removeprefix("act_"), MkChannelAsset.in_use.is_(True),
+    ))
+    if asset is None:
         raise HTTPException(403, "This ad account is not switched on for the CRM")
-    token = _meta_token(ch)
+    token = _meta_token(channels[asset.channel_id])
     try:
         return meta.campaigns(token, account)
     except meta.MetaError as exc:

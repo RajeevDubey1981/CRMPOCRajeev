@@ -82,9 +82,17 @@ export default function MarketingChannels() {
   const [sysToken, setSysToken] = useState("");
   const s = st.data;
 
-  async function check() {
+  // After the Facebook window, the Back button brings this page back exactly as it was left, with the button still switched
+  // off. Switch it on again whenever the page is shown.
+  useEffect(() => {
+    const reset = () => setBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  async function check(channelId) {
     setBusy(true); setMsg("");
-    try { setDiag(await marketingApi.metaDiagnose()); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
+    try { setDiag(await marketingApi.metaDiagnose(channelId)); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
   }
 
   async function saveSystemToken() {
@@ -98,15 +106,19 @@ export default function MarketingChannels() {
 
   async function connect() {
     setBusy(true); setMsg("");
-    try { const { url } = await marketingApi.metaConnect(); window.location.assign(url); } catch (e) { setMsg(errText(e)); setBusy(false); }
+    try {
+      const { url } = await marketingApi.metaConnect();
+      window.location.assign(url);
+      setTimeout(() => setBusy(false), 4000); // if the window did not open, the button comes back
+    } catch (e) { setMsg(errText(e)); setBusy(false); }
   }
-  async function disconnect() {
-    if (!window.confirm("Disconnect Meta? The saved login is erased. Nothing in your Meta account changes.")) return;
+  async function disconnect(c) {
+    if (!window.confirm(`Disconnect the Meta login of ${c.name}? The saved login is erased. Nothing in your Meta account changes.`)) return;
     setBusy(true);
-    try { await marketingApi.metaDisconnect(); st.reload(); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
+    try { await marketingApi.metaDisconnect(c.id); setDiag(null); st.reload(); accounts.reload(); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
   }
   async function toggle(a) {
-    try { await marketingApi.metaUseAccount(a.id, !a.in_use); accounts.reload(); } catch (e) { setMsg(errText(e)); }
+    try { await marketingApi.metaUseAccount(a.id, !a.in_use, a.channel_id); accounts.reload(); } catch (e) { setMsg(errText(e)); }
   }
 
   return (
@@ -123,13 +135,31 @@ export default function MarketingChannels() {
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#0b57d0] text-sm font-bold text-white">Meta</span>
             <div>
               <h2 className="text-base font-semibold text-slate-800">Meta: Facebook, Instagram and ads</h2>
-              <p className="text-sm text-slate-500">{s?.connected ? `Connected as ${s.name}` : "Not connected"}{s?.connected && s.days_left != null ? ` · login valid for ${s.days_left} more days` : ""}</p>
+              <p className="text-sm text-slate-500">{s?.connected ? `${(s.connections || []).filter((c) => c.status === "connected").length} login(s) connected` : "Not connected"}</p>
             </div>
           </div>
-          {s && s.configured && !s.connected && s.can_connect && <button type="button" className={btn.primary} disabled={busy} onClick={connect}>Connect Meta</button>}
-          {s?.connected && s.can_connect && <div className="flex gap-2"><button type="button" className={s.days_left != null && s.days_left < 10 ? btn.go : btn.primary} disabled={busy} onClick={connect} title="Log in with Facebook again, for example after you were given access to another ad account">Reconnect Meta</button><button type="button" className={btn.plain} disabled={busy} onClick={disconnect}>Disconnect</button></div>}
+          {s && s.configured && s.can_connect && <button type="button" className={btn.primary} disabled={busy} onClick={connect}>{s.connected ? "Connect another account" : "Connect Meta"}</button>}
         </div>
-        {s?.connected && <p className="mt-2 text-xs text-slate-500">Missing an ad account? Press <b>Reconnect Meta</b> and, in the Facebook window, choose every ad account you want to share. Allowed to: <b>read your ad accounts and their results</b>. It cannot create or change ads, and it cannot spend money.</p>}
+        {(s?.connections || []).length > 0 && (
+          <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {s.connections.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0"><b className="text-slate-800">{c.name}</b> <span className={c.status === "connected" ? "text-emerald-700" : "text-rose-700"}>{c.status === "connected" ? "connected" : c.status}</span>{c.days_left != null ? <span className="text-slate-500"> · login valid for {c.days_left} more days</span> : null}</span>
+                {s.can_connect && (
+                  <span className="flex gap-2">
+                    <button type="button" className={btn.plain} disabled={busy} onClick={() => check(c.id)}>Check</button>
+                    <button type="button" className={btn.plain} disabled={busy} onClick={() => disconnect(c)}>Disconnect</button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {s?.configured && s.can_connect && (
+          <p className="mt-2 text-xs text-slate-500">
+            Facebook signs in with whichever Facebook account is open in this browser. To connect a <b>different</b> Facebook or Instagram owner, log out of Facebook first, or open this page in a private window, then press <b>{s.connected ? "Connect another account" : "Connect Meta"}</b>. Connecting the same person again replaces their login. Allowed to: <b>read ad accounts and their results</b>. It cannot create or change ads, and it cannot spend money.
+          </p>
+        )}
         {s && !s.configured && <div className="mt-3"><Steps status={s} /></div>}
         {s?.configured && s.can_connect && (
           <div className="mt-3">
@@ -145,9 +175,9 @@ export default function MarketingChannels() {
             )}
           </div>
         )}
-        {s?.connected && s.can_connect && (
+        {s?.connected && s.can_connect && diag && (
           <div className="mt-3">
-            <button type="button" className={btn.plain} disabled={busy} onClick={check}>Check why an ad account is missing</button>
+            <p className="text-xs font-semibold text-slate-600">What Meta gave this login</p>
             {diag && (
               <div className="s-pop mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
                 <div><b>Permissions Facebook gave this login:</b> {(diag.permissions || []).map((p) => `${p.name}: ${p.status}`).join(", ") || diag.permissions_error || "none"}</div>
@@ -167,8 +197,8 @@ export default function MarketingChannels() {
             {accounts.error && <Notice tone="bad">{accounts.error}</Notice>}
             <div className="grid gap-2 md:grid-cols-2">
               {(accounts.data || []).map((a, i) => (
-                <div key={a.id} style={{ "--i": i }} className="s-rise flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
-                  <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-800">{a.name}</div><div className="text-xs text-slate-500">{a.id} · {a.currency}{a.business ? ` · ${a.business}` : ""}{a.amount_spent ? ` · spent so far ${money(a.amount_spent, a.currency)}` : ""}</div></div>
+                <div key={`${a.channel_id}-${a.id}`} style={{ "--i": i }} className="s-rise flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-800">{a.name}</div><div className="text-xs text-slate-500">{a.id} · {a.currency}{a.business ? ` · ${a.business}` : ""}{a.login ? ` · via ${a.login}` : ""}{a.amount_spent ? ` · spent so far ${money(a.amount_spent, a.currency)}` : ""}</div></div>
                   <label className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-600"><input type="checkbox" checked={a.in_use} disabled={!s.can_connect} onChange={() => toggle(a)} />Use in the CRM</label>
                 </div>
               ))}
