@@ -55,6 +55,7 @@ from app.schemas.order import (
     OrderVendorLineItemsReplace,
 )
 from app.services.file_service import save_upload
+from app.services.order_rules import contact_error, order_rule_errors, vendor_transition_error
 from app.services.permissions import can_act_on
 from app.services.order_installation_policy import require_order_installation, sync_order_installation_policy
 from app.services.role_access import is_operations_admin, is_system_admin, is_sub_admin
@@ -1333,6 +1334,10 @@ async def create_order(
         if item_data.dry_free_service_count + item_data.wet_free_service_count > 4:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Item {idx}: Dry and wet free services cannot exceed 4 total")
 
+    contact_problem = contact_error(body.customer_contact)
+    if contact_problem:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot save yet: " + contact_problem + ".")
+
     order_file_path = None
     if document is not None and document.filename:
         order_file_path = await save_upload(document, module="orders")
@@ -1365,6 +1370,9 @@ async def create_order(
         order_file_path=order_file_path,
         created_by=user.id,
     )
+    rule_errors = order_rule_errors(order)
+    if rule_errors:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot save yet: " + "; ".join(rule_errors) + ".")
     db.add(order)
     db.flush()  # get order.id
 
@@ -1853,6 +1861,10 @@ def update_order(
         elif can_vendor_shipped:
             if "status" in data and data["status"] != order.status and not (order.oem_bill_no or "").strip():
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "Delivery Status can be updated only after the OEM Bill is available")
+            if "status" in data:
+                step_error = vendor_transition_error(order.status, data.get("status"))
+                if step_error:
+                    raise HTTPException(status.HTTP_403_FORBIDDEN, step_error)
             if "status" in data and _vendor_cannot_revert_to_pending(order, data.get("status")):
                 raise HTTPException(
                     status.HTTP_403_FORBIDDEN,
@@ -1901,6 +1913,10 @@ def update_order(
         if previous != value:
             vendor_notify_fields[field] = {"from": previous, "to": value}
         setattr(order, field, value)
+
+    rule_errors = order_rule_errors(order)
+    if rule_errors:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot save yet: " + "; ".join(rule_errors) + ".")
 
     if consignee_updates is not None:
         if user.role == "vendor" and not can_vendor_pending and not can_edit_order:

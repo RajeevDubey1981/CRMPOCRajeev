@@ -28,6 +28,7 @@ import { INDIAN_STATES_UTS } from "../../data/indianStates.js";
 import InstallationStatusEdit from "../installations/InstallationStatusEdit.jsx";
 import { ENGINEER_ASSIGNMENT_HINT, formatEngineerOptionLabel } from "../../utils/engineerAssignment.js";
 import { fmtIST } from "../../utils/time.js";
+import { VENDOR_NEXT, contactError, shippingProblems, SHIPPED_STATUSES, LRN_STATUSES } from "../../utils/orderRules.js";
 
 const WORK_STARTED_STATUSES = new Set([
   "In Progress", "Completed", "Settlement Pending", "Settlement Approved", "Rejected",
@@ -987,6 +988,20 @@ export default function OrderDetail() {
         setEditErr(consigneeError);
         return;
       }
+      // the same rules the server checks: what the order will hold after this save
+      const bill = isVendor && !canVendorEditPendingDetails ? order : editForm;
+      const contactValue = isVendor && !canVendorEditPendingDetails ? order?.customer_contact : editForm.customer_contact;
+      const ruleProblems = [
+        contactError(contactValue),
+        ...shippingProblems(editForm.status, {
+          oem_bill_no: bill?.oem_bill_no, oem_bill_line_no: bill?.oem_bill_line_no, oem_bill_amount: bill?.oem_bill_amount,
+          oem_bill_qty: bill?.oem_bill_qty, courier_id: bill?.courier_id, freight_amount: bill?.freight_amount, lrn_no: editForm.lrn_no,
+        }),
+      ].filter(Boolean);
+      if (ruleProblems.length) {
+        setEditErr(`Cannot save yet: ${ruleProblems.join("; ")}.`);
+        return;
+      }
       let latestOrder = null;
       if (isVendor && canVendorEditPendingItems) {
         const lineItemError = validateVendorLineItems(editLineItems);
@@ -1085,9 +1100,11 @@ export default function OrderDetail() {
   const vendorBlockedPendingStatus = isVendor
     && Boolean((order?.oem_bill_no || "").trim())
     && VENDOR_LOCKED_SHIPMENT_STATUSES.has(order?.status);
-  const vendorStatusOptions = vendorBlockedPendingStatus
-    ? ORDER_STATUSES.filter((status) => status !== "Pending")
-    : ORDER_STATUSES;
+  // a vendor sees In Transit only once the order is Shipped, and Delivered only once it is In Transit
+  const vendorStatusOptions = VENDOR_NEXT[order?.status] || [order?.status].filter(Boolean);
+  const needsShipping = SHIPPED_STATUSES.includes(editForm.status);
+  const needsLrn = LRN_STATUSES.includes(editForm.status);
+  const Req = ({ on = true }) => (on ? <span className="text-rose-600"> *</span> : null);
   const orderDocumentUrl = buildFileUrl(order?.order_file_path);
 
   if (err) {
@@ -1885,7 +1902,7 @@ export default function OrderDetail() {
               )}
             </div>
             <div>
-              <label className={labelClass}>OEM Bill No</label>
+              <label className={labelClass}>OEM Bill No<Req on={needsShipping} /></label>
               <input
                 value={editForm.oem_bill_no}
                 onChange={(e) => setEF("oem_bill_no", e.target.value)}
@@ -1898,7 +1915,7 @@ export default function OrderDetail() {
             </div>
             {!isVendor && (
               <div>
-                <label className={labelClass}>Bill Line No</label>
+                <label className={labelClass}>Bill Line No<Req on={needsShipping} /></label>
                 <input
                   value={editForm.oem_bill_line_no}
                   onChange={(e) => setEF("oem_bill_line_no", e.target.value)}
@@ -1911,7 +1928,7 @@ export default function OrderDetail() {
             )}
             {!isVendor && (
               <div>
-                <label className={labelClass}>Bill Amount (₹)</label>
+                <label className={labelClass}>Bill Amount (₹)<Req on={needsShipping} /></label>
                 <input
                   type="number" min="0" step="0.01"
                   value={editForm.oem_bill_amount}
@@ -1924,7 +1941,7 @@ export default function OrderDetail() {
             )}
             {!isVendor && (
               <div>
-                <label className={labelClass}>Qty (on this bill line)</label>
+                <label className={labelClass}>Qty (on this bill line)<Req on={needsShipping} /></label>
                 <input
                   type="number" min="1" step="1"
                   value={editForm.oem_bill_qty}
@@ -1982,7 +1999,7 @@ export default function OrderDetail() {
               </select>
             </div>
             <div>
-              <label className={labelClass}>Courier</label>
+              <label className={labelClass}>Courier<Req on={needsShipping} /></label>
               <select
                 value={editForm.courier_id}
                 onChange={(e) => setEF("courier_id", e.target.value)}
@@ -2000,7 +2017,7 @@ export default function OrderDetail() {
               const isTruckCourier = selectedCourier?.courier_type === "truck";
               return (
             <div className="sm:col-span-2">
-              <label className={labelClass}>{isTruckCourier ? "Amount (₹) — agreed with driver/aggregator" : "Freight Amount (₹)"}</label>
+              <label className={labelClass}>{isTruckCourier ? "Amount (₹) — agreed with driver/aggregator" : "Freight Amount (₹)"}<Req on={needsShipping} /></label>
               <div className="flex gap-2">
                 <input
                   type="number" min="0" step="0.01"
@@ -2186,7 +2203,7 @@ export default function OrderDetail() {
               />
             </div>
             <div>
-              <label className={labelClass}>Customer Contact</label>
+              <label className={labelClass}>Customer Contact<Req /></label>
               <input
                 value={editForm.customer_contact}
                 onChange={(e) => setEF("customer_contact", e.target.value)}
@@ -2361,7 +2378,7 @@ export default function OrderDetail() {
             {!canVendorEditPendingDetails && (
               <>
             <div>
-              <label className={labelClass}>LRN No</label>
+              <label className={labelClass}>LRN No<Req on={needsLrn} /></label>
               <input
                 value={editForm.lrn_no}
                 onChange={(e) => setEF("lrn_no", e.target.value)}

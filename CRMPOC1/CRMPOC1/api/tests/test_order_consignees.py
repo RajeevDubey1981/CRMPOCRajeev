@@ -22,6 +22,7 @@ from alembic.operations import Operations
 
 from app import models  # Register all foreign-key targets.
 from app.database import Base, get_db
+from app.models.courier import Courier
 from app.models.item_master import ItemMaster
 from app.models.installation import InstallationRequest
 from app.models.order import Order, OrderConsigneeAddress, OrderItem
@@ -59,9 +60,13 @@ class OrderConsigneeTests(unittest.TestCase):
             vendor = Vendor(vendor_code="V1", name_of_firm="Own vendor", email="vendor@example.com")
             other_vendor = Vendor(vendor_code="V2", name_of_firm="Other vendor", email="other@example.com")
             master = ItemMaster(item_code="AC", item_name="Air conditioner", serial_count=2)
-            db.add_all([vendor, other_vendor, master])
+            courier = Courier(courier_name="Sample Courier")
+            db.add_all([vendor, other_vendor, master, courier])
             db.flush()
-            order = Order(order_no="O1", order_date=date.today(), vendor_id=vendor.id, status="Delivered", oem_bill_no="OEM1")
+            # a fully prepared order: the shipping rules ask for the customer mobile, the OEM bill, courier, freight and LRN
+            order = Order(order_no="O1", order_date=date.today(), vendor_id=vendor.id, status="Delivered", oem_bill_no="OEM1",
+                          customer_contact="9000000001", oem_bill_line_no="1", oem_bill_amount=1000, oem_bill_qty=2,
+                          courier_id=courier.id, freight_amount=0, lrn_no="LR-1")
             other = Order(order_no="O2", order_date=date.today(), vendor_id=other_vendor.id)
             db.add_all([order, other])
             db.flush()
@@ -141,6 +146,8 @@ class OrderConsigneeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(all(item["installation_status"] == "Not Requested" for item in response.json()["items"]))
         response = self.client.put(f"/api/orders/{self.order_id}", json={"status": "Shipped"}, headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        response = self.client.put(f"/api/orders/{self.order_id}", json={"status": "In Transit"}, headers=self.headers("vendor"))
         self.assertEqual(response.status_code, 200, response.text)
         response = self.client.put(f"/api/orders/{self.order_id}", json={"status": "Delivered"}, headers=self.headers("vendor"))
         self.assertEqual(response.status_code, 200, response.text)

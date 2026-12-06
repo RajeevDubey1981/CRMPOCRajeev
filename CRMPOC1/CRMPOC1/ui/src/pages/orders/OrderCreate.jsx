@@ -6,6 +6,7 @@ import Modal from "../../components/Modal.jsx";
 import SearchableSelect from "../../components/SearchableSelect.jsx";
 import { INDIAN_STATES_UTS } from "../../data/indianStates.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
+import { contactError } from "../../utils/orderRules.js";
 
 const DELIVERY_STATUSES = ["Pending", "Shipped", "In Transit", "Delivered", "Returned", "Cancelled"];
 const MARKET_OPTIONS = [
@@ -283,6 +284,15 @@ export default function OrderCreate() {
       setErr("Your vendor login is not linked to an active vendor record");
       return;
     }
+    const contactProblem = contactError(form.customer_contact);
+    if (contactProblem) {
+      setErr(contactProblem);
+      return;
+    }
+    if (!isVendor && form.status && form.status !== "Pending") {
+      setErr("An order is shipped from Edit Order, once the OEM bill (number, line, amount, qty), the courier and the freight amount are filled in. Create it as Pending first.");
+      return;
+    }
     const lineItemError = validateLineItems();
     if (lineItemError) {
       setErr(lineItemError);
@@ -430,10 +440,11 @@ export default function OrderCreate() {
               />
             </div>
             <div>
-              <label className={labelClass}>Customer Contact</label>
+              <label className={labelClass}>Customer Contact<span className="text-rose-600"> *</span></label>
               <input
                 value={form.customer_contact}
                 onChange={(e) => set("customer_contact", e.target.value)}
+                placeholder="10 digit mobile number"
                 className={fieldClass}
               />
             </div>
