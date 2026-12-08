@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.models.service import ServiceRequestUnit
 from app.models.claim import Claim
 from app.models.complaint import Complaint
 from app.models.installation import InstallationDocument, InstallationEngineerSerial, InstallationRequest, InstallationStatusLog
@@ -852,6 +853,37 @@ def align_item_serial_slots(order_item: OrderItem, serial_no: str | None = None,
     reversed_entry = bool(_serial_key(serial_no)) and (_serial_key(serial_no), _serial_key(serial_no_2)) == (_serial_key(second), _serial_key(first))
     if reversed_sides or reversed_entry:
         order_item.serial_no, order_item.serial_no_2 = second, first
+
+
+def swap_unit_serials(db: Session, inst: InstallationRequest) -> tuple[str, str]:
+    """Exchange serial 1 and serial 2 of one unit, starting at the order the request came from and
+    on every record that carries the same pair the same way round."""
+    order_item = db.get(OrderItem, inst.order_item_id) if inst.order_item_id else None
+    first = ((inst.serial_no or "").strip() or (order_item.serial_no or "").strip() if order_item else (inst.serial_no or "").strip())
+    second = ((inst.serial_no_2 or "").strip() or (order_item.serial_no_2 or "").strip() if order_item else (inst.serial_no_2 or "").strip())
+    if not first or not second:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Both serial numbers are needed before they can be swapped")
+    if serial_io_side(first) == "indoor" and serial_io_side(second) == "outdoor":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Already correct: serial 1 is the indoor (IDU) unit and serial 2 the outdoor (ODU) unit")
+    old = (_serial_key(first), _serial_key(second))
+
+    def flip(row, name1: str, name2: str) -> None:
+        a, b = getattr(row, name1), getattr(row, name2)
+        if (_serial_key(a), _serial_key(b)) == old:
+            setattr(row, name1, b)
+            setattr(row, name2, a)
+
+    installs = [inst]
+    if order_item is not None:
+        flip(order_item, "serial_no", "serial_no_2")
+        installs = db.scalars(select(InstallationRequest).where(InstallationRequest.order_item_id == order_item.id)).all()
+    for row in installs:
+        flip(row, "serial_no", "serial_no_2")
+        flip(row, "engineer_entered_serial_no", "engineer_entered_serial_no_2")
+    for model in (InstallationEngineerSerial, ServiceRequestUnit):
+        for row in db.scalars(select(model).where(func.lower(func.trim(model.serial_no)) == old[0])).all():
+            flip(row, "serial_no", "serial_no_2")
+    return second, first
 
 
 def resolve_order_item_serial_count(db: Session, order_item: OrderItem | None) -> int:

@@ -50,6 +50,7 @@ from app.services.installation_workflow import (
     align_item_serial_slots,
     resolve_engineer_serial_slot,
     serials_belong_to_item,
+    swap_unit_serials,
     return_installation_to_engineer_for_rework,
     supports_engineer_installation_workflow,
     log_installation_action,
@@ -574,6 +575,32 @@ def approve_engineer_order_serials(
         old_status=old_status,
         new_status=inst.status,
         metadata={"serial_no": inst.serial_no, "serial_no_2": inst.serial_no_2},
+    )
+    db.commit()
+    db.refresh(inst)
+    return InstallationOut(**_hydrate(db, inst, viewer=user))
+
+
+@router.post("/{installation_id}/serial-review/swap", response_model=InstallationOut)
+def swap_installation_serials(
+    installation_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    from app.routers.installations import _hydrate, _load_visible
+
+    inst = _load_visible(db, user, installation_id)
+    if not _can_review_installation_serials(user, inst):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the assigned Service Team member, Service Manager, or Admin can swap serials")
+    serial_no, serial_no_2 = swap_unit_serials(db, inst)
+    log_installation_action(
+        db,
+        inst,
+        action="Serials Swapped",
+        user=user,
+        old_status=inst.status,
+        new_status=inst.status,
+        metadata={"serial_no": serial_no, "serial_no_2": serial_no_2},
     )
     db.commit()
     db.refresh(inst)

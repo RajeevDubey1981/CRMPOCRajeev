@@ -8,6 +8,11 @@ function normalize(value) {
   return (value || "").trim();
 }
 
+// Same rule as the server: the letter before the trailing digits is I (indoor) or O (outdoor).
+function side(value) {
+  return /([IO])\d+$/i.exec(normalize(value))?.[1]?.toUpperCase();
+}
+
 function Row({ label, reference, entered }) {
   const ref = normalize(reference);
   const got = normalize(entered);
@@ -35,13 +40,16 @@ export default function SerialReviewPanel({ installation, canReview, isEngineer,
   const [showReturn, setShowReturn] = useState(false);
   const [remarks, setRemarks] = useState("");
 
-  if (!installation || installation.serial_verified_at) return null;
+  if (!installation) return null;
   const hasEntry = Boolean((installation.engineer_entered_serial_no || installation.serial_no || "").trim());
   if (!hasEntry) return null;
 
   const reviewNote = (installation.serial_review_note || "").trim();
   const entered1 = installation.engineer_entered_serial_no || installation.serial_no;
   const entered2 = installation.engineer_entered_serial_no_2 || installation.serial_no_2;
+  const canSwap = canReview && normalize(entered1) && normalize(entered2) && !(side(entered1) === "I" && side(entered2) === "O");
+  const verified = Boolean(installation.serial_verified_at);
+  if (verified && !canSwap) return null;
 
   async function approve() {
     setBusy(true); onBusy?.(true); onError?.("");
@@ -49,6 +57,16 @@ export default function SerialReviewPanel({ installation, canReview, isEngineer,
       await installationsApi.approveEngineerOrderSerials(installation.id);
       await onUpdated?.();
     } catch (e) { onError?.(formatApiError(e, "Unable to approve the serial reading")); }
+    finally { setBusy(false); onBusy?.(false); }
+  }
+
+  async function swap() {
+    if (!window.confirm(`Swap the two serial numbers?\n\nSerial 1 (IDU) becomes ${entered2}\nSerial 2 (ODU) becomes ${entered1}\n\nThe order is corrected too.`)) return;
+    setBusy(true); onBusy?.(true); onError?.("");
+    try {
+      await installationsApi.swapSerials(installation.id);
+      await onUpdated?.();
+    } catch (e) { onError?.(formatApiError(e, "Unable to swap the serial numbers")); }
     finally { setBusy(false); onBusy?.(false); }
   }
 
@@ -60,6 +78,21 @@ export default function SerialReviewPanel({ installation, canReview, isEngineer,
       await onUpdated?.();
     } catch (e) { onError?.(formatApiError(e, "Unable to return the serial reading to the engineer")); }
     finally { setBusy(false); onBusy?.(false); }
+  }
+
+  const swapButton = canSwap && (
+    <button type="button" onClick={swap} disabled={busy} className="rounded-md border border-sky-500 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 disabled:opacity-50">
+      ⇅ Swap IDU / ODU
+    </button>
+  );
+
+  if (verified) {
+    return (
+      <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <p className="text-sm text-slate-700">IDU and ODU the wrong way round? <span className="font-mono">{entered1} , {entered2}</span></p>
+        {swapButton}
+      </section>
+    );
   }
 
   if (!canReview && isEngineer) {
@@ -115,6 +148,7 @@ export default function SerialReviewPanel({ installation, canReview, isEngineer,
           >
             {busy ? "Working…" : "Approve — on-site reading is correct"}
           </button>
+          {swapButton}
           {!showReturn ? (
             <button
               type="button"
