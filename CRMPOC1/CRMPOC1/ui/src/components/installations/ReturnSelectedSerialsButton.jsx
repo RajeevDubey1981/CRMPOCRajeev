@@ -2,18 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client.js";
 import { formatApiError } from "../../utils/apiError.js";
 
-// The serial the engineer entered doesn't match what the vendor's order actually assigned to this
-// unit (order_item_serial_no/_2) -- the same basis Service Requests already use to tell a genuine
-// mismatch from an ordinary first-time entry. No expected serial on file (non-vendor installs, or
-// none set) means there's nothing to compare against, so it never counts as a mismatch.
-export const hasSerialMismatch = row => {
-  const expected1 = (row.order_item_serial_no || "").trim();
-  const expected2 = (row.order_item_serial_no_2 || "").trim();
-  if (!expected1 && !expected2) return false;
-  const actual1 = (row.serial_no || "").trim();
-  const actual2 = (row.serial_no_2 || "").trim();
-  return (expected1 && actual1 && expected1 !== actual1) || (expected2 && actual2 && expected2 !== actual2);
-};
+// Worked out by the server (the engineer's login never receives the order's own serials): the saved
+// serial is not one of the two the order assigned to this unit.
+export const hasSerialMismatch = row => Boolean(row.serial_mismatch);
 
 // The exact text the save endpoint uses when a scanned serial doesn't belong to this order at all --
 // that save is rejected outright (nothing to compare against on the saved row), so a mismatch against

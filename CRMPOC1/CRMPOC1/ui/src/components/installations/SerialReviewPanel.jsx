@@ -30,7 +30,7 @@ function Row({ label, reference, entered }) {
 // Jayveer's (the Service Team member this request is routed to) review gate before a serial the
 // engineer scanned on site counts for anything downstream -- Approve unlocks the rest of the
 // workflow (installationSerialReady), Return clears it and sends the engineer back to re-scan.
-export default function SerialReviewPanel({ installation, canReview, onUpdated, onError, onBusy }) {
+export default function SerialReviewPanel({ installation, canReview, isEngineer, onUpdated, onError, onBusy }) {
   const [busy, setBusy] = useState(false);
   const [showReturn, setShowReturn] = useState(false);
   const [remarks, setRemarks] = useState("");
@@ -60,6 +60,18 @@ export default function SerialReviewPanel({ installation, canReview, onUpdated, 
       await onUpdated?.();
     } catch (e) { onError?.(formatApiError(e, "Unable to return the serial reading to the engineer")); }
     finally { setBusy(false); onBusy?.(false); }
+  }
+
+  if (!canReview && isEngineer) {
+    return (
+      <section className="mt-4 rounded-lg border border-violet-200 bg-violet-50/40 p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-800">Sent for verification</h3>
+        <p className="mt-1 font-mono text-sm text-slate-700">{[entered1, entered2].filter(Boolean).join(" , ")}</p>
+        <p className={`mt-3 rounded-md px-3 py-2 text-sm ${installation.serials_on_order ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}`}>
+          {installation.serials_on_order ? "These serial numbers are on this order. " : ""}Waiting for the Service Team to verify.
+        </p>
+      </section>
+    );
   }
 
   return (

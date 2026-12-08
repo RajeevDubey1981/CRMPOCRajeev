@@ -502,6 +502,7 @@ export default function InstallationDetail() {
         {!isNonVendorSource(installation) && (
           <SerialReviewPanel
             installation={installation}
+            isEngineer={isEngineer}
             canReview={installation.assigned_service_user_id === user?.id || canAssignServiceDesk}
             onUpdated={load}
             onError={setErr}

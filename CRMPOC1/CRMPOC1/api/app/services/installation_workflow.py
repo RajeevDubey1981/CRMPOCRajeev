@@ -830,6 +830,30 @@ def serial_io_side(serial: str | None) -> str | None:
     return None
 
 
+def _serial_key(value: str | None) -> str:
+    return (value or "").strip().lower()
+
+
+def serials_belong_to_item(order_item: OrderItem | None, *serials: str | None) -> bool:
+    """True when every entered serial is one of this unit's own two, whichever box holds it."""
+    if order_item is None:
+        return False
+    own = {_serial_key(order_item.serial_no), _serial_key(order_item.serial_no_2)} - {""}
+    entered = [key for key in map(_serial_key, serials) if key]
+    return bool(entered) and all(key in own for key in entered)
+
+
+def align_item_serial_slots(order_item: OrderItem, serial_no: str | None = None, serial_no_2: str | None = None) -> None:
+    """Put an order item saved the wrong way round (outdoor first) back to indoor first, or into
+    the order the entered pair is in. Only moves the item's own two serials between its slots."""
+    first, second = order_item.serial_no, order_item.serial_no_2
+    side1, side2 = serial_io_side(first), serial_io_side(second)
+    reversed_sides = (side1 == "outdoor" or not _serial_key(first)) and (side2 == "indoor" or not _serial_key(second)) and bool(side1 or side2)
+    reversed_entry = bool(_serial_key(serial_no)) and (_serial_key(serial_no), _serial_key(serial_no_2)) == (_serial_key(second), _serial_key(first))
+    if reversed_sides or reversed_entry:
+        order_item.serial_no, order_item.serial_no_2 = second, first
+
+
 def resolve_order_item_serial_count(db: Session, order_item: OrderItem | None) -> int:
     if order_item is None:
         return 1
@@ -933,6 +957,9 @@ def resolve_engineer_serial_slot(
     if found is None:
         return value, f"{value} was not found anywhere on this order"
     other_item, other_field = found
+    if resolve_order_item_serial_count(db, other_item) == 2 and not _order_item_is_closed(db, other_item.id, exclude_installation_id=inst.id):
+        align_item_serial_slots(other_item)
+        other_field = "serial_no" if _serial_key(other_item.serial_no) == _serial_key(value) else "serial_no_2"
     if _order_item_is_closed(db, other_item.id, exclude_installation_id=inst.id):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,

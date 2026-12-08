@@ -217,6 +217,8 @@ class InstallationOut(BaseModel):
     serial_no_2: str | None = None
     order_item_serial_no: str | None = None
     order_item_serial_no_2: str | None = None
+    serial_mismatch: bool = False
+    serials_on_order: bool = True
     request_date: datetime
     assigned_engineer: int | None
     assigned_engineer_name: str | None

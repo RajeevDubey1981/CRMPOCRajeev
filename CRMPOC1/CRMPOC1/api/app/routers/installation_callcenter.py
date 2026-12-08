@@ -47,7 +47,9 @@ from app.services.installation_workflow import (
     is_callcenter_source,
     is_vendor_source,
     prepare_vendor_installation_for_engineer_workflow,
+    align_item_serial_slots,
     resolve_engineer_serial_slot,
+    serials_belong_to_item,
     return_installation_to_engineer_for_rework,
     supports_engineer_installation_workflow,
     log_installation_action,
@@ -485,6 +487,8 @@ def update_engineer_order_serials(
                     )
                 if side1 == "outdoor":
                     serial_no, serial_no_2 = serial_no_2, serial_no
+        if resolve_order_item_serial_count(db, anchor_item) == 2:
+            align_item_serial_slots(anchor_item, serial_no, serial_no_2)
         before = {"order_item_id": inst.order_item_id, "serial_no": inst.serial_no, "serial_no_2": inst.serial_no_2}
         serial_no, flag1 = resolve_engineer_serial_slot(db, inst, anchor_item, serial_no, "serial_no", actor=user)
         flag2 = None
@@ -545,6 +549,12 @@ def approve_engineer_order_serials(
     inst = _load_visible(db, user, installation_id)
     if not _can_review_installation_serials(user, inst):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the assigned Service Team member, Service Manager, or Admin can approve serials")
+    anchor_item = db.get(OrderItem, inst.order_item_id) if inst.order_item_id else None
+    entered = (inst.engineer_entered_serial_no or inst.serial_no, inst.engineer_entered_serial_no_2 or inst.serial_no_2)
+    if serials_belong_to_item(anchor_item, *entered):
+        # Flagged only because the order had the pair the other way round.
+        inst.serial_review_note = None
+        align_item_serial_slots(anchor_item, *entered)
     if (inst.serial_review_note or "").strip():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Can't approve -- one of the entered serials isn't on this order. Return it to the engineer instead.")
     if not (inst.engineer_entered_serial_no or inst.serial_no):

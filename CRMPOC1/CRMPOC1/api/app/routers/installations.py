@@ -333,6 +333,7 @@ def _hydrate(db: Session, inst: InstallationRequest, viewer: User | None = None)
             complaint_no = complaint.comp_no
     from app.services.installation_workflow import (
         build_installation_completion_proofs,
+        serials_belong_to_item,
         resolve_order_item_serial_count,
     )
 
@@ -360,6 +361,15 @@ def _hydrate(db: Session, inst: InstallationRequest, viewer: User | None = None)
         and viewer is not None
         and canonical_role_key(viewer.role) in _BANK_DETAILS_VIEWER_ROLES
     )
+    # The engineer must read the serials off the machine, so the order's own serials never reach
+    # their login; they only get the yes/no answers worked out here.
+    hide_order_serials = viewer is not None and canonical_role_key(viewer.role) == "engineer"
+    expected = [order_item.serial_no, order_item.serial_no_2] if order_item else []
+    entered = [s for s in (inst.serial_no, inst.serial_no_2) if (s or "").strip()]
+    serial_mismatch = bool(entered) and any((s or "").strip() for s in expected) and not serials_belong_to_item(order_item, *entered)
+    review_note = inst.serial_review_note
+    if review_note and serials_belong_to_item(order_item, inst.engineer_entered_serial_no, inst.engineer_entered_serial_no_2):
+        review_note = None
     return {
         "consignee": consignee,
         **{k: getattr(inst, k) for k in (
@@ -373,7 +383,7 @@ def _hydrate(db: Session, inst: InstallationRequest, viewer: User | None = None)
             "payment_approval_status", "payment_approval_stage", "payment_approval_stage_label",
             "payment_approval_step", "payment_approval_total_steps", "payment_next_approver_role",
             "document_request_sent_at", "order_verified_at", "rejected_at",
-            "engineer_entered_serial_no", "engineer_entered_serial_no_2", "serial_verified_at", "serial_review_note",
+            "engineer_entered_serial_no", "engineer_entered_serial_no_2", "serial_verified_at",
             "admin_billing_type", "admin_approval_remark", "admin_approved_at",
             "engineer_site_remarks", "engineer_serials_submitted_at",
             "parent_installation_id", "payment_reference", "payment_paid_on",
@@ -387,8 +397,12 @@ def _hydrate(db: Session, inst: InstallationRequest, viewer: User | None = None)
         # serial_no_2 above, which is what the engineer has typed/scanned. Lets the engineer-facing editor
         # tell a genuine serial mismatch (scanned something other than what the order expects) from an
         # ordinary first-time entry, without a separate lookup.
-        "order_item_serial_no": order_item.serial_no if order_item else None,
-        "order_item_serial_no_2": order_item.serial_no_2 if order_item else None,
+        "order_item_serial_no": order_item.serial_no if order_item and not hide_order_serials else None,
+        "order_item_serial_no_2": order_item.serial_no_2 if order_item and not hide_order_serials else None,
+        "serial_mismatch": serial_mismatch,
+        # Chasing a wrong serial is the Service Team's job; the engineer only hears when it is right.
+        "serial_review_note": None if hide_order_serials else review_note,
+        "serials_on_order": not review_note,
         "payment_amount_requested": float(inst.payment_amount_requested) if inst.payment_amount_requested is not None else None,
         "payment_amount_paid": float(inst.payment_amount_paid) if inst.payment_amount_paid is not None else None,
         "work_report_file_path": to_public_upload_path(inst.work_report_file_path),
