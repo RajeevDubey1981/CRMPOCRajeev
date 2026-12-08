@@ -73,6 +73,25 @@ class UnitAssignmentReflectsTests(unittest.TestCase):
 
     def tearDown(self):
         app.dependency_overrides.clear()
+
+    def test_an_order_with_an_open_request_cannot_go_on_a_second_one(self):
+        from fastapi import HTTPException
+
+        from app.services.service_units import ensure_no_other_open_request_for_order
+
+        order = self.db.scalar(select(Order).where(Order.order_no == "GEMC-9"))
+        first = self.db.get(ServiceRequest, self.sid)
+        second = ServiceRequest(request_no="SRV_10", status="New", customer_name="Bank", customer_mobile="9000000000")
+        self.db.add(second)
+        self.db.commit()
+        with self.assertRaises(HTTPException) as ctx:
+            ensure_no_other_open_request_for_order(self.db, second, order)
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertIn("SRV_9", ctx.exception.detail)
+        ensure_no_other_open_request_for_order(self.db, first, order)  # itself is fine
+        first.status = "Closed"
+        self.db.commit()
+        ensure_no_other_open_request_for_order(self.db, second, order)  # once closed, a new one is allowed
         self.db.close()
 
     def _user(self, email, role, name):

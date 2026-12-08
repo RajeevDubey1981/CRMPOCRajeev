@@ -240,6 +240,8 @@ def verify_order_for_service(
     if order is None or order.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
 
+    if service.order_id != order.id:
+        ensure_no_other_open_request_for_order(db, service, order)
     service.order_id = order.id
     service.customer_name = order.customer_name or service.customer_name
     service.customer_mobile = order.customer_contact or service.customer_mobile
@@ -761,6 +763,24 @@ def add_service_unit_by_serial(
 
 
 FINISHED_SERVICE_STATUSES = {"Closed", "Payment Completed", "Service Completed", "Cancelled", "Rejected"}
+
+
+def ensure_no_other_open_request_for_order(db: Session, service: ServiceRequest, order: Order) -> None:
+    """Only one open service request per order: while one is open, the same order cannot be put on another."""
+    other = db.scalar(
+        select(ServiceRequest).where(
+            ServiceRequest.id != service.id,
+            ServiceRequest.order_id == order.id,
+            ServiceRequest.deleted_at.is_(None),
+            ServiceRequest.status.notin_(FINISHED_SERVICE_STATUSES),
+        ).order_by(ServiceRequest.id).limit(1)
+    )
+    if other is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Order {order.order_no or order.id} already has an open service request {other.request_no} ({other.status}). "
+            "Work on that request, or close or reject it first. A second one cannot be opened for the same order.",
+        )
 
 
 def ensure_order_not_assigned_elsewhere(db: Session, service: ServiceRequest, order_item_ids) -> None:
