@@ -26,6 +26,9 @@ from app.services.pending_action_sync import sync_installation_pending_actions
 from app.services.permissions import can_act_on
 from app.services.serial_history import EVENT_TYPES, create_serial_history_event
 
+# Historical completion is only for old work: nothing dated after this (later installations go through an installation request)
+LAST_HISTORICAL_DATE = date(2026, 10, 30)
+
 router = APIRouter(prefix="/api/historical-installations", tags=["historical-installations"])
 
 
@@ -189,8 +192,8 @@ async def complete(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Invalid completion details")
     if not operation_key or len(operation_key) > 100 or not reason:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Operation key and reason are required")
-    if completion_date > date.today():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Installation date cannot be in the future")
+    if completion_date > min(date.today(), LAST_HISTORICAL_DATE):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Historical installations are only for work done up to 30 October 2026. For later work use an installation request.")
     if payment_total < 0 or payment_type not in {"Cash", "UPI"}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter a valid payment total and type")
 

@@ -9,6 +9,8 @@ function money(value) {
   return Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+const LAST_HISTORICAL_DATE = "2026-10-30"; // the server enforces the same date
+
 export default function HistoricalInstallation() {
   const { user } = useAuth();
   const canComplete = hasPermission(user, "historical_installations", "can_edit");
@@ -109,6 +111,7 @@ export default function HistoricalInstallation() {
 
   function validate() {
     if (!form.installation_date) return "Installation date is required.";
+    if (form.installation_date > LAST_HISTORICAL_DATE) return "Historical installations are only for work done up to 30 October 2026.";
     if (!form.reason.trim()) return "Completion reason is required.";
     if (form.payment_total === "" || Number(form.payment_total) < 0) return "Enter a valid payment total.";
     if (selectedIds.size === 0) return "Select at least one item to complete.";
@@ -234,7 +237,7 @@ export default function HistoricalInstallation() {
         <section className="rounded-xl bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-lg font-semibold">Completion details</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">Installation date *<input type="date" value={form.installation_date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setForm({ ...form, installation_date: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2" /></label>
+            <label className="text-sm font-medium text-slate-700">Installation date * (up to 30 Oct 2026)<input type="date" value={form.installation_date} max={LAST_HISTORICAL_DATE} onChange={(e) => setForm({ ...form, installation_date: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2" /></label>
             <label className="text-sm font-medium text-slate-700">Payment type *<select value={form.payment_type} onChange={(e) => setForm({ ...form, payment_type: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2"><option>Cash</option><option>UPI</option></select></label>
             <label className="text-sm font-medium text-slate-700">Total payment amount *<input type="number" min="0" step="0.01" value={form.payment_total} onChange={(e) => setForm({ ...form, payment_total: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2" /></label>
             <label className="text-sm font-medium text-slate-700">Payment proof (optional)<input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={(e) => setProof(e.target.files?.[0] || null)} className="mt-1 block w-full text-sm" /></label>

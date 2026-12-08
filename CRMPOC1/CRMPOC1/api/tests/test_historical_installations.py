@@ -101,6 +101,9 @@ class HistoricalInstallationTests(unittest.TestCase):
             "installation_date": "2024-02-10", "reason": "Imported historical completion",
             "payment_total": 100.01, "payment_type": "Cash",
         }
+        late = self.client.post("/api/historical-installations/complete", data={"payload": __import__("json").dumps({**payload, "installation_date": "2026-10-31"})}, headers=self._headers(self.admin))
+        self.assertEqual(late.status_code, 422, late.text)
+        self.assertIn("up to 30 October 2026", late.json()["detail"])
         cannot_complete = self.client.post("/api/historical-installations/complete", data={"payload": __import__("json").dumps(payload)}, headers=self._headers(self.engineer))
         self.assertEqual(cannot_complete.status_code, 403, cannot_complete.text)
         completed = self.client.post("/api/historical-installations/complete", data={"payload": __import__("json").dumps(payload)}, headers=self._headers(self.admin))
