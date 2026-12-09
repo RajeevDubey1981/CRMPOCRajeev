@@ -272,6 +272,7 @@ DEFAULT_ROLES = [
             "dashboard": RO,
             "complaints": NONE, "orders": NONE, "vendors": NONE, "items": NONE,
             "couriers": NONE, "calls": NONE, "claims": NONE, "users": NONE, "roles": NONE,
+            "payments": (True, False, False, False, False),
         },
     },
 ]

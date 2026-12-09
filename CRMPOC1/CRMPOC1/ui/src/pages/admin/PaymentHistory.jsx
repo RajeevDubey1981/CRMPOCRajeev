@@ -5,6 +5,7 @@ import Pagination from "../../components/Pagination.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import { installationsApi } from "../../api/installations.js";
 import { fmtIST } from "../../utils/time.js";
+import { toDownloadUrl } from "../../utils/downloadUrl.js";
 
 function fmtDate(value) {
   if (!value) return "-";
@@ -146,6 +147,7 @@ export default function PaymentHistory() {
                                 <th className="px-3 py-2">Requested</th>
                                 <th className="px-3 py-2">Paid</th>
                                 <th className="px-3 py-2">Status</th>
+                                <th className="px-3 py-2">Payment proof</th>
                                 <th className="px-3 py-2 text-right">Actions</th>
                               </tr>
                             </thead>
@@ -161,6 +163,15 @@ export default function PaymentHistory() {
                                   <td className="px-3 py-2">{fmtAmount(request.requested_amount)}</td>
                                   <td className="px-3 py-2">{fmtAmount(request.paid_amount)}</td>
                                   <td className="px-3 py-2"><StatusBadge value={request.status} /></td>
+                                  <td className="px-3 py-2">
+                                    {request.payment_proof_file_path ? (
+                                      <a href={toDownloadUrl(request.payment_proof_file_path)} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="font-medium text-sky-700 underline">
+                                        View proof
+                                      </a>
+                                    ) : (
+                                      <span className="text-xs text-slate-400">No proof uploaded</span>
+                                    )}
+                                  </td>
                                   <td className="px-3 py-2 text-right">
                                     <button
                                       onClick={(event) => {

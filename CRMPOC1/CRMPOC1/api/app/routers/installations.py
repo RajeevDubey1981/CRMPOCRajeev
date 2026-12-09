@@ -931,6 +931,7 @@ def payment_history(
                 requested_amount=float(inst.payment_amount_requested) if inst.payment_amount_requested is not None else None,
                 paid_amount=float(inst.payment_amount_paid) if inst.payment_amount_paid is not None else None,
                 status=inst.status,
+                payment_proof_file_path=to_public_upload_path(inst.payment_proof_file_path),
             ))
         for payment_request in linked_services_by_transaction.get(txn.id, []):
             service = services_by_id.get(payment_request.service_request_id)
@@ -946,6 +947,7 @@ def payment_history(
                 requested_amount=float(payment_request.total_requested_amount) if payment_request.total_requested_amount is not None else None,
                 paid_amount=float(payment_request.approved_amount) if payment_request.approved_amount is not None else None,
                 status=service.status,
+                payment_proof_file_path=to_public_upload_path(payment_request.payment_proof_file_path),
             ))
         items.append(InstallationPaymentHistoryGroupItem(
             id=txn.id,

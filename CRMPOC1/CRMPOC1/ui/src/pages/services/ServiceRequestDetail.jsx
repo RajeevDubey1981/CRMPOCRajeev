@@ -1417,6 +1417,12 @@ export default function ServiceRequestDetail() {
                   )}
                 </div>
               )}
+              {latestPaymentRequest?.payment_proof_file_path && ["admin", "sub_admin", "accounts", "audit"].includes(canonicalRoleKey(role)) && (
+                <div className="rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm">
+                  <div className="font-medium text-indigo-900">Payment proof</div>
+                  <a href={toDownloadUrl(latestPaymentRequest.payment_proof_file_path)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-medium text-sky-700 underline">View payment proof</a>
+                </div>
+              )}
               {canApprovePayment && (
                 <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                   <div>

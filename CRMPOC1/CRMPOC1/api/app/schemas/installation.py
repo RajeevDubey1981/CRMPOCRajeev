@@ -124,6 +124,7 @@ class InstallationPaymentHistoryRequestItem(BaseModel):
     requested_amount: float | None = None
     paid_amount: float | None = None
     status: str
+    payment_proof_file_path: str | None = None
 
 
 class InstallationPaymentHistoryGroupItem(BaseModel):
