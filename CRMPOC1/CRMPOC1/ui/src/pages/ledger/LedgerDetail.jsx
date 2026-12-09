@@ -148,6 +148,9 @@ export default function LedgerDetail() {
   const { user: viewer } = useAuth();
   const canSetOpeningDate = ["admin", "sub_admin"].includes(normalizedRole(viewer?.role));
   const isAdmin = normalizedRole(viewer?.role) === "admin";
+  const canPrint = ["admin", "sub_admin", "accounts"].includes(normalizedRole(viewer?.role));
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [deleting, setDeleting] = useState(null); // the entry Admin is about to delete
   const [deleteReason, setDeleteReason] = useState("");
   const [deleteErr, setDeleteErr] = useState("");
@@ -242,6 +245,19 @@ export default function LedgerDetail() {
 
   if (loading) return <div className="p-4 text-sm text-slate-500">Loading…</div>;
   if (!data) return <div className="p-4 text-sm text-rose-700">{err || "Not found"}</div>;
+
+  const debitHeading = partyType === "vendor" ? "Lena hai (Dr)" : "Diya (Dr)";
+  const day = (e) => String(e.entry_date).slice(0, 10);
+  const inPeriod = (e) => (!fromDate || day(e) >= fromDate) && (!toDate || day(e) <= toDate);
+  const shown = data.entries.filter(inPeriod);
+  const sumOf = (rows, type) => rows.filter((e) => e.entry_type === type).reduce((a, e) => a + Number(e.amount), 0);
+  const before = fromDate ? data.entries.filter((e) => day(e) < fromDate) : [];
+  const broughtForward = sumOf(before, "credit") - sumOf(before, "debit");
+  const periodCredit = sumOf(shown, "credit");
+  const periodDebit = sumOf(shown, "debit");
+  const closing = broughtForward + periodCredit - periodDebit;
+  const side = (n) => (n >= 0 ? `Dena hai (Cr) ${fmtMoney(n)}` : `${debitHeading} ${fmtMoney(-n)}`);
+  const periodText = fromDate || toDate ? `${fromDate ? fmtDate(fromDate) : "start"} to ${toDate ? fmtDate(toDate) : "today"}` : "All dates";
 
   const canEdit = data.can_edit;
   const overdue = data.overdue_days > 0 && data.balance > 0;
@@ -452,6 +468,20 @@ export default function LedgerDetail() {
         )}
 
         <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-500">Ledger</p>
+        <div className="mt-2 flex flex-wrap items-end gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
+          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">From
+            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={`${inputClass()} mt-1 block`} />
+          </label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">To
+            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={`${inputClass()} mt-1 block`} />
+          </label>
+          {(fromDate || toDate) && (
+            <button type="button" onClick={() => { setFromDate(""); setToDate(""); }} className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700">Clear dates</button>
+          )}
+          {canPrint && (
+            <button type="button" onClick={() => window.print()} className="ml-auto rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">Print ledger{fromDate || toDate ? " for this period" : ""}</button>
+          )}
+        </div>
         <div className="mt-2 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-100 text-left text-slate-600">
@@ -459,15 +489,15 @@ export default function LedgerDetail() {
                 <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Description</th>
                 <th className="px-3 py-2">Source</th>
-                <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2 text-right">Amount</th>
+                <th className="px-3 py-2 text-right">Dena hai (Cr)</th>
+                <th className="px-3 py-2 text-right">{debitHeading}</th>
                 {isAdmin && <th className="px-3 py-2" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.entries.length === 0 ? (
-                <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">No entries yet.</td></tr>
-              ) : [...data.entries].reverse().map((e) => (
+                <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">No entries{fromDate || toDate ? " in this period" : " yet"}.</td></tr>
+              ) : [...shown].reverse().map((e) => (
                 <tr key={e.id} className={e.possible_duplicate ? "bg-amber-100" : ""} title={e.possible_duplicate ? "Same amount entered more than once - check if this is a mistake" : undefined}>
                   <td className="px-3 py-2 text-xs">{fmtDate(e.entry_date)}</td>
                   <td className="px-3 py-2">
@@ -477,15 +507,15 @@ export default function LedgerDetail() {
                     {e.possible_duplicate && (<span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{e.possible_duplicate === "same_reference" ? "Same reference and amount - check" : "Same amount, same day - check"}</span>)}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{e.source_type.replace(/_/g, " ")}</td>
-                  <td className="px-3 py-2">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ENTRY_STYLE[e.entry_type]}`}>{partyType === "vendor" && e.entry_type === "debit" ? "Lena hai (Dr)" : ENTRY_LABEL[e.entry_type]}</span>
+                  <td className="px-3 py-2 text-right font-mono text-rose-700">{e.entry_type === "credit" ? fmtMoney(e.amount) : ""}</td>
+                  <td className="px-3 py-2 text-right font-mono text-emerald-700">
+                    {e.entry_type === "debit" ? fmtMoney(e.amount) : ""}
                     {e.audit_bypassed && (
-                      <span className="ml-1 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700" title="An Admin posted this directly, skipping the Audit queue">
+                      <span className="ml-1 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-sans text-xs font-bold text-amber-700" title="An Admin posted this directly, skipping the Audit queue">
                         ⚠ Unaudited
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono">{fmtMoney(e.amount)}</td>
                   {isAdmin && (
                     <td className="px-3 py-2 text-right text-xs">
                       {e.deletable ? (
@@ -498,9 +528,64 @@ export default function LedgerDetail() {
                 </tr>
               ))}
             </tbody>
+            {shown.length > 0 && (
+              <tfoot className="border-t-2 border-slate-300 bg-slate-50 font-semibold">
+                <tr>
+                  <td className="px-3 py-2" colSpan={3}>Total{fromDate || toDate ? " for this period" : ""}</td>
+                  <td className="px-3 py-2 text-right font-mono text-rose-700">{fmtMoney(periodCredit)}</td>
+                  <td className="px-3 py-2 text-right font-mono text-emerald-700">{fmtMoney(periodDebit)}</td>
+                  {isAdmin && <td />}
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
+      {canPrint && (
+        <div id="ledger-print" className="hidden">
+          <style>{"@media print { body * { visibility: hidden !important; } #ledger-print, #ledger-print * { visibility: visible !important; } #ledger-print { display: block !important; position: absolute; left: 0; top: 0; width: 100%; color: #000; font-size: 12px; } @page { margin: 12mm; } }"}</style>
+          <h2 style={{ fontSize: 18, fontWeight: 700 }}>INDcool — Ledger statement</h2>
+          <p style={{ marginTop: 4 }}><b>{data.name}</b> ({partyType === "vendor" ? "Vendor" : "Engineer"})</p>
+          <p>Period: {periodText}</p>
+          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10 }}>
+            <thead>
+              <tr style={{ borderBottom: "2px solid #000" }}>
+                <th style={{ textAlign: "left", padding: 4 }}>Date</th>
+                <th style={{ textAlign: "left", padding: 4 }}>Description</th>
+                <th style={{ textAlign: "right", padding: 4 }}>Dena hai (Cr)</th>
+                <th style={{ textAlign: "right", padding: 4 }}>{debitHeading}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fromDate && (
+                <tr style={{ borderBottom: "1px solid #999" }}>
+                  <td style={{ padding: 4 }}>{fmtDate(fromDate)}</td>
+                  <td style={{ padding: 4 }}><i>Brought forward from before this period</i></td>
+                  <td style={{ padding: 4, textAlign: "right" }}>{broughtForward > 0 ? fmtMoney(broughtForward) : ""}</td>
+                  <td style={{ padding: 4, textAlign: "right" }}>{broughtForward < 0 ? fmtMoney(-broughtForward) : ""}</td>
+                </tr>
+              )}
+              {shown.map((e) => (
+                <tr key={e.id} style={{ borderBottom: "1px solid #ccc" }}>
+                  <td style={{ padding: 4 }}>{fmtDate(e.entry_date)}</td>
+                  <td style={{ padding: 4 }}>{e.description}</td>
+                  <td style={{ padding: 4, textAlign: "right" }}>{e.entry_type === "credit" ? fmtMoney(e.amount) : ""}</td>
+                  <td style={{ padding: 4, textAlign: "right" }}>{e.entry_type === "debit" ? fmtMoney(e.amount) : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr style={{ borderTop: "2px solid #000", fontWeight: 700 }}>
+                <td style={{ padding: 4 }} colSpan={2}>Total for this period</td>
+                <td style={{ padding: 4, textAlign: "right" }}>{fmtMoney(periodCredit)}</td>
+                <td style={{ padding: 4, textAlign: "right" }}>{fmtMoney(periodDebit)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <p style={{ marginTop: 10, fontWeight: 700 }}>Balance at the end of this period: {side(closing)}</p>
+          <p style={{ marginTop: 14, fontSize: 10, color: "#555" }}>Printed from INDcool CRM on {fmtDate(new Date().toISOString())}</p>
+        </div>
+      )}
       {deleting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
