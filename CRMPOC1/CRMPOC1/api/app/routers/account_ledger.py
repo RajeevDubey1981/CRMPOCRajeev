@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models.account_ledger import AccountLedgerEntry, LedgerOpeningDateChange
+from app.models.account_ledger import AccountLedgerEntry, LedgerEntryDeletion, LedgerOpeningDateChange
 from app.models.bank_statement import BankStatementImport, BankStatementLine
 from app.models.courier import Courier
 from app.models.order import Order, OrderItem
@@ -158,8 +158,15 @@ def _entries(db: Session, party_type: PartyType, party_id: int) -> list[AccountL
     ).all())
 
 
+# Entries the system makes from an order or an approval are taken away at their source (the order, the
+# approval), never here, so the ledger and what it came from cannot disagree. Opening balance has its own edit.
+NOT_DELETABLE_SOURCES = {"opening", "oem_bill", "freight", "return_freight", "return", "job_payout",
+                         "vendor_approved_expense", "vendor_expense_request"}
+
+
 def _entry_out(e: AccountLedgerEntry) -> dict:
     return {
+        "deletable": e.source_type not in NOT_DELETABLE_SOURCES,
         "id": e.id, "entry_date": e.entry_date, "entry_type": e.entry_type,
         "amount": float(e.amount), "description": e.description,
         "source_type": e.source_type, "source_id": e.source_id,
@@ -1003,6 +1010,41 @@ def get_ledger(party_type: PartyType, party_id: int, db: Session = Depends(get_d
     party = _load_party(db, party_type, party_id)
     can_edit = can_act_on(db, user, MODULE_FOR[party_type], "can_edit", None)
     return _detail(db, party_type, party_id, party, can_edit)
+
+
+class LedgerEntryDeleteIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/entries/{entry_id}/delete")
+def delete_ledger_entry(entry_id: int, body: LedgerEntryDeleteIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Admin only. Deletes one manual or bank-statement entry for good; there is no restore."""
+    if role_key(user.role) != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admin can delete a ledger entry")
+    reason = body.reason.strip()
+    if len(reason) < 10:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Write a reason of at least 10 characters")
+    entry = db.scalar(select(AccountLedgerEntry).where(AccountLedgerEntry.id == entry_id).with_for_update())
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    if entry.source_type in NOT_DELETABLE_SOURCES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This entry comes from an order or an approval. Take it away there, not here.")
+    db.add(LedgerEntryDeletion(
+        party_type=entry.party_type, party_id=entry.party_id, entry_type=entry.entry_type, amount=entry.amount,
+        description=entry.description, source_type=entry.source_type, entry_date=entry.entry_date,
+        reason=reason, deleted_by_user_id=user.id,
+    ))
+    # Let go of anything that pointed at this entry, so a bank-statement line can be matched again.
+    for line in db.scalars(select(BankStatementLine).where(BankStatementLine.ledger_entry_id == entry.id)).all():
+        line.ledger_entry_id = None
+        line.pending_payment_id = None
+        line.status = "unmatched"
+    for pending in db.scalars(select(PendingLedgerPayment).where(PendingLedgerPayment.posted_entry_id == entry.id)).all():
+        pending.posted_entry_id = None
+    db.flush()
+    db.delete(entry)
+    db.commit()
+    return {"ok": True}
 
 
 def _can_set_opening_dates(user: User) -> bool:

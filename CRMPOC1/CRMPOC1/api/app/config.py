@@ -95,6 +95,11 @@ class Settings(BaseSettings):
     wa_happy_code_template: str = "service_happy_code_otp"
     wa_happy_code_language: str = "en_US"
 
+    # Delhivery B2B (LTL). Off until the username and password are set in .env.
+    delhivery_b2b_username: str = ""
+    delhivery_b2b_password: str = ""
+    delhivery_b2b_env: str = "test"  # "test" or "live"
+
     # SMS India Hub (SMS needs a DLT-approved template; keep off until the account and DLT ids are set in .env)
     sms_enabled: bool = False
     sms_api_url: str = "https://cloud.smsindiahub.in/api/mt/SendSMS"

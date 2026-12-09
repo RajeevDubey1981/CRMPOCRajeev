@@ -37,6 +37,7 @@ const NAV = [
   { to: "/vendor-expenses", label: "Vendor Expenses", expenseApprover: true },
   { to: "/items", label: "Item Masters", module: "items" },
   { to: "/couriers", label: "Courier Masters", module: "couriers" },
+  { to: "/delhivery", label: "Delhivery", expenseApprover: true },
   { to: "/orders", label: "Order List", module: "orders" },
   { to: "/serials/history", label: "Serial History", operationsOnly: true },
   { to: "/serials/historical-installation", label: "Historical Installation", module: "historical_installations" },
@@ -204,7 +205,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onNavigate }) {
               label={item.label}
               disabled={item.disabled}
               onNavigate={onNavigate}
-              isNew={item.expenseApprover && newExpense}
+              isNew={item.to === "/vendor-expenses" && newExpense}
               badge={item.badge === "queries" ? queriesSummary?.unread : item.badge === "paymentQueue" ? paymentQueueCount : 0}
             />
           ),

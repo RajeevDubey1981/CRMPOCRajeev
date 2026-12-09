@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.release_build import RELEASE_BUILD
 from app.services.input_security import sanitize_json
-from app.routers import account_ledger, assistant, auth, bids, calls, field_photos, claims, complaints, couriers, courier_rate_profiles, dashboard, email_send_logs, historical_installations, insurance, installation_callcenter, installations, item_master, lead_interest_public, manufacturers, market, orders, partner_agreements_public, partner_registrations, partner_registrations_public, pending_actions, projects, queries, roles, vendor_expense_requests, serials, services, shortage_claims, users
+from app.routers import account_ledger, assistant, auth, bids, calls, field_photos, claims, complaints, couriers, courier_rate_profiles, dashboard, delhivery, email_send_logs, historical_installations, insurance, installation_callcenter, installations, item_master, lead_interest_public, manufacturers, market, orders, partner_agreements_public, partner_registrations, partner_registrations_public, pending_actions, projects, queries, roles, vendor_expense_requests, serials, services, shortage_claims, users
 from app.routers import email_confirm_public, places, sarvam_api, web_orders, whatsapp_inbox
 from app.marketing.router import router as marketing_router
 from app.parts.router import router as parts_router
@@ -86,6 +86,7 @@ app.include_router(bids.router)
 app.include_router(field_photos.router)
 app.include_router(account_ledger.router)
 app.include_router(vendor_expense_requests.router)
+app.include_router(delhivery.router)
 app.include_router(queries.router)
 app.include_router(sales_router)
 app.include_router(veteran_admin_router)

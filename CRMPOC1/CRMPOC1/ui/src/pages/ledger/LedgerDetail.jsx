@@ -147,6 +147,10 @@ export default function LedgerDetail() {
   const { partyType, id } = useParams();
   const { user: viewer } = useAuth();
   const canSetOpeningDate = ["admin", "sub_admin"].includes(normalizedRole(viewer?.role));
+  const isAdmin = normalizedRole(viewer?.role) === "admin";
+  const [deleting, setDeleting] = useState(null); // the entry Admin is about to delete
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteErr, setDeleteErr] = useState("");
   // Admin, Sub Admin, Accounts and Audit (and anyone with the orders permission) can open the order behind a line
   const canOpenOrder = isSystemAdminRole(viewer?.role)
     || ["sub_admin", "accounts", "audit"].includes(normalizedRole(viewer?.role))
@@ -191,6 +195,18 @@ export default function LedgerDetail() {
       load();
     } catch (e) {
       setErr(e.response?.data?.detail || "Could not save opening balance");
+    } finally { setBusy(false); }
+  }
+
+  async function confirmDelete() {
+    if (deleteReason.trim().length < 10) { setDeleteErr("Write a reason of at least 10 characters."); return; }
+    setBusy(true); setDeleteErr("");
+    try {
+      await accountLedgerApi.deleteEntry(deleting.id, deleteReason.trim());
+      setDeleting(null); setDeleteReason("");
+      load();
+    } catch (e) {
+      setDeleteErr(e.response?.data?.detail || "Could not delete this entry");
     } finally { setBusy(false); }
   }
 
@@ -429,6 +445,7 @@ export default function LedgerDetail() {
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Type</th>
                 <th className="px-3 py-2 text-right">Amount</th>
+                {isAdmin && <th className="px-3 py-2" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -452,12 +469,37 @@ export default function LedgerDetail() {
                     )}
                   </td>
                   <td className="px-3 py-2 text-right font-mono">{fmtMoney(e.amount)}</td>
+                  {isAdmin && (
+                    <td className="px-3 py-2 text-right text-xs">
+                      {e.deletable ? (
+                        <button type="button" onClick={() => { setDeleting(e); setDeleteReason(""); setDeleteErr(""); }} className="rounded-md border border-rose-300 px-2 py-1 font-medium text-rose-700">Delete</button>
+                      ) : (
+                        <span className="text-slate-400">{e.source_type === "opening" ? "Edit the opening balance above" : "Delete it from the order"}</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <h3 className="text-base font-semibold text-slate-900">Delete this entry for good?</h3>
+            <p className="mt-1 text-sm text-slate-700"><b>{deleting.description}</b> · {fmtMoney(deleting.amount)}</p>
+            <p className="mt-1 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">It leaves the ledger, the balance and every print. This cannot be undone.</p>
+            <label className="mt-3 block text-xs font-semibold uppercase tracking-wide text-slate-500">Reason (required)</label>
+            <textarea value={deleteReason} onChange={(e) => { setDeleteReason(e.target.value); setDeleteErr(""); }} rows={3} className={inputClass()} placeholder="e.g. Entered twice by mistake" />
+            {deleteErr && <p role="alert" className="mt-1 text-xs text-rose-700">{deleteErr}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleting(null)} disabled={busy} className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700">Cancel</button>
+              <button type="button" onClick={confirmDelete} disabled={busy} className="rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Deleting…" : "Delete entry"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

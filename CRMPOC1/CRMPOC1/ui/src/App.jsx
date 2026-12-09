@@ -54,6 +54,7 @@ import LedgerPage from "./pages/ledger/LedgerPage.jsx";
 import LedgerDetail from "./pages/ledger/LedgerDetail.jsx";
 import OpeningDates from "./pages/ledger/OpeningDates.jsx";
 import VendorExpenseRequests from "./pages/ledger/VendorExpenseRequests.jsx";
+import Delhivery from "./pages/Delhivery.jsx";
 import ServiceRequestCreate from "./pages/services/ServiceRequestCreate.jsx";
 import ServiceRequestDetail from "./pages/services/ServiceRequestDetail.jsx";
 import EngineerAssignedUnits from "./pages/services/EngineerAssignedUnits.jsx";
@@ -258,6 +259,7 @@ export default function App() {
         <Route path="/ledger" element={<LedgerPage />} />
         <Route path="/ledger/opening-dates" element={<OpeningDates />} />
         <Route path="/vendor-expenses" element={<VendorExpenseRoute><VendorExpenseRequests /></VendorExpenseRoute>} />
+        <Route path="/delhivery" element={<VendorExpenseRoute><Delhivery /></VendorExpenseRoute>} />
         <Route path="/ledger/:partyType/:id" element={<LedgerDetail />} />
         <Route path="/services/new" element={<PermissionRoute module="services" action="can_create"><ServiceRequestCreate /></PermissionRoute>} />
         <Route path="/services/:id" element={<PermissionOrPaymentChainRoute module="services"><ServiceRequestDetail /></PermissionOrPaymentChainRoute>} />

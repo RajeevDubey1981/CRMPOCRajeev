@@ -52,6 +52,24 @@ class AccountLedgerEntry(Base):
     date_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class LedgerEntryDeletion(Base):
+    """What an Admin deleted from a ledger, who did it and why. The entry itself is gone for good."""
+
+    __tablename__ = "ledger_entry_deletions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    party_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    party_id: Mapped[int] = mapped_column(nullable=False, index=True)
+    entry_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    entry_date: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    deleted_by_user_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LedgerOpeningDateChange(Base):
     """Who moved an opening balance to which date, and from which."""
 
