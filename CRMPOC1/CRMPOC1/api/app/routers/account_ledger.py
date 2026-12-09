@@ -164,8 +164,36 @@ NOT_DELETABLE_SOURCES = {"opening", "oem_bill", "freight", "return_freight", "re
                          "vendor_approved_expense", "vendor_expense_request"}
 
 
-def _entry_out(e: AccountLedgerEntry) -> dict:
+def _ref(text: str | None) -> str:
+    return " ".join((text or "").lower().split())
+
+
+def _duplicate_ids(entries: list[AccountLedgerEntry]) -> dict[int, str]:
+    """Entries that look entered twice: same type, amount and day ("same_day"), or the same reference
+    (description) with the same amount on any day ("same_reference"). Opening balances are left out."""
+    found: dict[int, str] = {}
+    seen_day: dict[tuple, int] = {}
+    seen_ref: dict[tuple, int] = {}
+    for e in entries:
+        if e.source_type == "opening":
+            continue
+        amount = str(Decimal(str(e.amount)).quantize(Decimal("0.01")))
+        for table, key, kind in (
+            (seen_day, (e.entry_type, amount, e.entry_date), "same_day"),
+            (seen_ref, (e.entry_type, amount, _ref(e.description)), "same_reference"),
+        ):
+            if key in table:
+                for eid in (e.id, table[key]):
+                    if found.get(eid) != "same_reference":
+                        found[eid] = kind
+            else:
+                table[key] = e.id
+    return found
+
+
+def _entry_out(e: AccountLedgerEntry, duplicate: str | None = None) -> dict:
     return {
+        "possible_duplicate": duplicate,
         "deletable": e.source_type not in NOT_DELETABLE_SOURCES,
         "id": e.id, "entry_date": e.entry_date, "entry_type": e.entry_type,
         "amount": float(e.amount), "description": e.description,
@@ -176,6 +204,7 @@ def _entry_out(e: AccountLedgerEntry) -> dict:
 
 def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: bool) -> dict:
     entries = _entries(db, party_type, party_id)
+    dupes = _duplicate_ids(entries)
     balance = compute_balance(entries)
     oldest_unpaid = compute_oldest_unpaid_since(entries)
     cycle_days = party.payment_cycle_days
@@ -216,7 +245,7 @@ def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: 
         "location": location,
         "bank_details": bank_details,
         "has_bank_details": bool(party.bank_account_number) if party_type == "engineer" else None,
-        "entries": [_entry_out(e) for e in entries],
+        "entries": [_entry_out(e, dupes.get(e.id)) for e in entries],
         "pending_payments": [
             _pending_payment_out(db, p) for p in db.scalars(
                 select(PendingLedgerPayment)
@@ -1183,6 +1212,7 @@ class EntryIn(BaseModel):
     entry_date: Optional[date] = None
     source_type: Literal["manual", "bank_statement", "return"] = "manual"
     source_id: Optional[int] = None
+    confirm_duplicate: bool = False
 
 
 @router.post("/{party_type}/{party_id}/entries")
@@ -1194,6 +1224,22 @@ def add_entry(
     _enforce_self_scope(db, user, party_type, party_id)
     party = _load_party(db, party_type, party_id)
     entry_date = body.entry_date or datetime.now(timezone.utc).date()
+    amount_key = Decimal(str(body.amount)).quantize(Decimal("0.01"))
+    for e in _entries(db, party_type, party_id):
+        if e.source_type == "opening" or e.entry_type != body.entry_type:
+            continue
+        if Decimal(str(e.amount)).quantize(Decimal("0.01")) != amount_key:
+            continue
+        if _ref(e.description) == _ref(body.description):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail={
+                "code": "same_reference",
+                "message": f"Not entered. \"{e.description}\" for the same amount is already in this ledger ({e.entry_date:%d %b %Y}). The same reference cannot be entered twice.",
+            })
+        if e.entry_date == entry_date and not body.confirm_duplicate:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail={
+                "code": "same_day",
+                "message": f"The same amount was already entered on this date (\"{e.description}\"). Check the reference first. If this is a different payment, enter it anyway; it will show in colour so others can check it.",
+            })
     if body.entry_type == "debit" and not is_system_admin(user):
         _create_pending_payment(
             db, party_type=party_type, party_id=party_id, amount=body.amount, description=body.description,

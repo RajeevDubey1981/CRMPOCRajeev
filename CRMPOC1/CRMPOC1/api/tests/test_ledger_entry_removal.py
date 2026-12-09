@@ -100,6 +100,22 @@ class DeleteEntryTests(unittest.TestCase):
         self.assertFalse(opening["deletable"])
         self.assertTrue(manual["deletable"])
 
+    def test_duplicate_entries_are_warned_blocked_and_flagged(self):
+        url = f"/api/ledger/vendor/{self.vid}/entries"
+        first = {"entry_type": "credit", "amount": 700, "description": "Bill 55"}
+        self.assertEqual(self.as_("admin", "post", url, json=first).status_code, 200)
+        same_ref = self.as_("admin", "post", url, json={**first, "confirm_duplicate": True})
+        self.assertEqual(same_ref.status_code, 409)
+        self.assertEqual(same_ref.json()["detail"]["code"], "same_reference")
+        other = {"entry_type": "credit", "amount": 700, "description": "Bill 56"}
+        warn = self.as_("admin", "post", url, json=other)
+        self.assertEqual((warn.status_code, warn.json()["detail"]["code"]), (409, "same_day"))
+        done = self.as_("admin", "post", url, json={**other, "confirm_duplicate": True})
+        self.assertEqual(done.status_code, 200)
+        flagged = [e for e in done.json()["entries"] if e["possible_duplicate"]]
+        self.assertEqual(len(flagged), 2)
+        self.assertEqual(self.as_("admin", "post", url, json={"entry_type": "credit", "amount": 701, "description": "Bill 57"}).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

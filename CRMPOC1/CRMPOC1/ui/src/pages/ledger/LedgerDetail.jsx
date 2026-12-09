@@ -220,16 +220,23 @@ export default function LedgerDetail() {
     } finally { setBusy(false); }
   }
 
-  async function addEntry() {
+  const [dupWarning, setDupWarning] = useState("");
+  async function addEntry(confirmDuplicate = false) {
     if (!entryAmount || Number(entryAmount) <= 0) { setErr("Enter an amount"); return; }
     if (!entryDesc.trim()) { setErr("Describe this entry"); return; }
-    setBusy(true); setErr("");
+    setBusy(true); setErr(""); setDupWarning("");
     try {
-      await accountLedgerApi.addEntry(partyType, partyId, { entry_type: entryType, amount: Number(entryAmount), description: entryDesc.trim() });
+      await accountLedgerApi.addEntry(partyType, partyId, { entry_type: entryType, amount: Number(entryAmount), description: entryDesc.trim(), confirm_duplicate: confirmDuplicate });
       setEntryAmount(""); setEntryDesc("");
       load();
     } catch (e) {
-      setErr(e.response?.data?.detail || "Could not add entry");
+      const detail = e.response?.data?.detail;
+      if (detail && typeof detail === "object") {
+        if (detail.code === "same_day") setDupWarning(detail.message);
+        else setErr(detail.message);
+      } else {
+        setErr(detail || "Could not add entry");
+      }
     } finally { setBusy(false); }
   }
 
@@ -409,8 +416,17 @@ export default function LedgerDetail() {
                 <input type="number" min="0" placeholder="Amount (₹)" value={entryAmount} onChange={(e) => setEntryAmount(e.target.value)} className={inputClass()} />
                 <input placeholder="Description" value={entryDesc} onChange={(e) => setEntryDesc(e.target.value)} className={`${inputClass()} sm:col-span-2`} />
               </div>
+              {dupWarning && (
+                <div role="alert" className="mt-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <b>Possible double entry.</b> {dupWarning}
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" disabled={busy} onClick={() => addEntry(true)} className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white">I checked the reference, enter it</button>
+                    <button type="button" onClick={() => setDupWarning("")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-slate-700">Cancel</button>
+                  </div>
+                </div>
+              )}
               <div className="mt-2 flex justify-end">
-                <button type="button" disabled={busy} onClick={addEntry} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => addEntry(false)} className="rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
                   {busy ? "Saving…" : "Add entry"}
                 </button>
               </div>
@@ -452,12 +468,13 @@ export default function LedgerDetail() {
               {data.entries.length === 0 ? (
                 <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">No entries yet.</td></tr>
               ) : [...data.entries].reverse().map((e) => (
-                <tr key={e.id}>
+                <tr key={e.id} className={e.possible_duplicate ? "bg-amber-100" : ""} title={e.possible_duplicate ? "Same amount entered more than once - check if this is a mistake" : undefined}>
                   <td className="px-3 py-2 text-xs">{fmtDate(e.entry_date)}</td>
                   <td className="px-3 py-2">
                     {canOpenOrder && ORDER_SOURCES.includes(e.source_type) && e.source_id ? (
                       <Link to={`/orders/${e.source_id}`} className="text-brand-600 hover:underline" title="Open the order">{e.description}</Link>
                     ) : e.description}
+                    {e.possible_duplicate && (<span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{e.possible_duplicate === "same_reference" ? "Same reference and amount - check" : "Same amount, same day - check"}</span>)}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{e.source_type.replace(/_/g, " ")}</td>
                   <td className="px-3 py-2">
