@@ -191,9 +191,11 @@ def _duplicate_ids(entries: list[AccountLedgerEntry]) -> dict[int, str]:
     return found
 
 
-def _entry_out(e: AccountLedgerEntry, duplicate: str | None = None) -> dict:
+def _entry_out(e: AccountLedgerEntry, duplicate: str | None = None, checkers: dict | None = None) -> dict:
     return {
         "possible_duplicate": duplicate,
+        "duplicate_checked_by": (checkers or {}).get(e.duplicate_checked_by_user_id) if e.duplicate_checked_at else None,
+        "duplicate_checked_at": e.duplicate_checked_at,
         "deletable": e.source_type not in NOT_DELETABLE_SOURCES,
         "id": e.id, "entry_date": e.entry_date, "entry_type": e.entry_type,
         "amount": float(e.amount), "description": e.description,
@@ -205,6 +207,8 @@ def _entry_out(e: AccountLedgerEntry, duplicate: str | None = None) -> dict:
 def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: bool) -> dict:
     entries = _entries(db, party_type, party_id)
     dupes = _duplicate_ids(entries)
+    checker_ids = {e.duplicate_checked_by_user_id for e in entries if e.duplicate_checked_at and e.duplicate_checked_by_user_id}
+    checkers = {u.id: u.name for u in db.scalars(select(User).where(User.id.in_(checker_ids))).all()} if checker_ids else {}
     balance = compute_balance(entries)
     oldest_unpaid = compute_oldest_unpaid_since(entries)
     cycle_days = party.payment_cycle_days
@@ -245,7 +249,7 @@ def _detail(db: Session, party_type: PartyType, party_id: int, party, can_edit: 
         "location": location,
         "bank_details": bank_details,
         "has_bank_details": bool(party.bank_account_number) if party_type == "engineer" else None,
-        "entries": [_entry_out(e, dupes.get(e.id)) for e in entries],
+        "entries": [_entry_out(e, dupes.get(e.id), checkers) for e in entries],
         "pending_payments": [
             _pending_payment_out(db, p) for p in db.scalars(
                 select(PendingLedgerPayment)
@@ -1043,6 +1047,32 @@ def get_ledger(party_type: PartyType, party_id: int, db: Session = Depends(get_d
 
 class LedgerEntryDeleteIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/entries/{entry_id}/duplicate-ok")
+def mark_duplicate_correct(entry_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Accounts, Audit, Sub Admin or Admin looked at a possible double entry and says it is correct.
+    Every entry that matches it the same way is marked too, so the colour goes away for the whole set."""
+    if role_key(user.role) not in ("admin", "sub_admin", "accounts", "audit"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role cannot do this")
+    entry = db.get(AccountLedgerEntry, entry_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Entry not found")
+    entries = _entries(db, entry.party_type, entry.party_id)
+    if entry.id not in _duplicate_ids(entries):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This entry is not marked as a possible double entry")
+    amount = Decimal(str(entry.amount)).quantize(Decimal("0.01"))
+    now = datetime.now(timezone.utc)
+    for e in entries:
+        if e.source_type == "opening" or e.entry_type != entry.entry_type:
+            continue
+        if Decimal(str(e.amount)).quantize(Decimal("0.01")) != amount:
+            continue
+        if e.entry_date == entry.entry_date or _ref(e.description) == _ref(entry.description):
+            e.duplicate_checked_at = now
+            e.duplicate_checked_by_user_id = user.id
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/entries/{entry_id}/delete")

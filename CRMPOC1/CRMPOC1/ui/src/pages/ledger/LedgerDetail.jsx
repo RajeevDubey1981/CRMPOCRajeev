@@ -148,6 +148,7 @@ export default function LedgerDetail() {
   const { user: viewer } = useAuth();
   const canSetOpeningDate = ["admin", "sub_admin"].includes(normalizedRole(viewer?.role));
   const isAdmin = normalizedRole(viewer?.role) === "admin";
+  const canCheckDuplicates = ["admin", "sub_admin", "accounts", "audit"].includes(normalizedRole(viewer?.role));
   const canPrint = ["admin", "sub_admin", "accounts"].includes(normalizedRole(viewer?.role));
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -198,6 +199,16 @@ export default function LedgerDetail() {
       load();
     } catch (e) {
       setErr(e.response?.data?.detail || "Could not save opening balance");
+    } finally { setBusy(false); }
+  }
+
+  async function markCorrect(entry) {
+    setBusy(true); setErr("");
+    try {
+      await accountLedgerApi.markDuplicateOk(entry.id);
+      load();
+    } catch (e) {
+      setErr(e.response?.data?.detail || "Could not mark it");
     } finally { setBusy(false); }
   }
 
@@ -498,13 +509,17 @@ export default function LedgerDetail() {
               {data.entries.length === 0 ? (
                 <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">No entries{fromDate || toDate ? " in this period" : " yet"}.</td></tr>
               ) : [...shown].reverse().map((e) => (
-                <tr key={e.id} className={e.possible_duplicate ? "bg-amber-100" : ""} title={e.possible_duplicate ? "Same amount entered more than once - check if this is a mistake" : undefined}>
+                <tr key={e.id} className={e.possible_duplicate ? (e.duplicate_checked_by ? "bg-emerald-50" : "bg-amber-100") : ""} title={e.possible_duplicate ? (e.duplicate_checked_by ? `Checked and correct, by ${e.duplicate_checked_by}` : "Same amount entered more than once - check if this is a mistake") : undefined}>
                   <td className="px-3 py-2 text-xs">{fmtDate(e.entry_date)}</td>
                   <td className="px-3 py-2">
                     {canOpenOrder && ORDER_SOURCES.includes(e.source_type) && e.source_id ? (
                       <Link to={`/orders/${e.source_id}`} className="text-brand-600 hover:underline" title="Open the order">{e.description}</Link>
                     ) : e.description}
-                    {e.possible_duplicate && (<span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{e.possible_duplicate === "same_reference" ? "Same reference and amount - check" : "Same amount, same day - check"}</span>)}
+                    {e.possible_duplicate && !e.duplicate_checked_by && (<span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{e.possible_duplicate === "same_reference" ? "Same reference and amount - check" : "Same amount, same day - check"}</span>)}
+                    {e.possible_duplicate && e.duplicate_checked_by && (<span className="ml-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">✓ Checked, correct — {e.duplicate_checked_by}</span>)}
+                    {e.possible_duplicate && !e.duplicate_checked_by && canCheckDuplicates && (
+                      <button type="button" disabled={busy} onClick={() => markCorrect(e)} className="ml-2 rounded-md border border-emerald-600 bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50">Mark correct</button>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{e.source_type.replace(/_/g, " ")}</td>
                   <td className="px-3 py-2 text-right font-mono text-rose-700">{e.entry_type === "credit" ? fmtMoney(e.amount) : ""}</td>

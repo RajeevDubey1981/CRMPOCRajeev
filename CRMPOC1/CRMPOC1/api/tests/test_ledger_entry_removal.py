@@ -116,6 +116,19 @@ class DeleteEntryTests(unittest.TestCase):
         self.assertEqual(len(flagged), 2)
         self.assertEqual(self.as_("admin", "post", url, json={"entry_type": "credit", "amount": 701, "description": "Bill 57"}).status_code, 200)
 
+    def test_a_possible_double_entry_can_be_marked_correct(self):
+        url = f"/api/ledger/vendor/{self.vid}/entries"
+        self.as_("admin", "post", url, json={"entry_type": "credit", "amount": 900, "description": "Bill A"})
+        data = self.as_("admin", "post", url, json={"entry_type": "credit", "amount": 900, "description": "Bill B", "confirm_duplicate": True}).json()
+        flagged = [e for e in data["entries"] if e["possible_duplicate"]]
+        self.assertEqual(len(flagged), 2)
+        self.assertEqual(self.as_("admin", "post", f"/api/ledger/entries/{flagged[0]['id']}/duplicate-ok").status_code, 200)
+        after = self.as_("admin", "get", f"/api/ledger/vendor/{self.vid}").json()
+        self.assertTrue(all(e["duplicate_checked_by"] for e in after["entries"] if e["possible_duplicate"]))
+        other = self.as_("admin", "post", url, json={"entry_type": "credit", "amount": 5, "description": "Other"}).json()
+        plain = next(e for e in other["entries"] if e["description"] == "Other")
+        self.assertEqual(self.as_("admin", "post", f"/api/ledger/entries/{plain['id']}/duplicate-ok").status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

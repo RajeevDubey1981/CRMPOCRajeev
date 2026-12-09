@@ -13,6 +13,7 @@ export const accountLedgerApi = {
     api.post(`/api/ledger/${partyType}/${partyId}/cycle`, body).then((r) => r.data),
   addEntry: (partyType, partyId, body) =>
     api.post(`/api/ledger/${partyType}/${partyId}/entries`, body).then((r) => r.data),
+  markDuplicateOk: (id) => api.post(`/api/ledger/entries/${id}/duplicate-ok`).then((r) => r.data),
   deleteEntry: (id, reason) => api.post(`/api/ledger/entries/${id}/delete`, { reason }).then((r) => r.data),
   dashboard: () => api.get("/api/ledger/dashboard").then((r) => r.data),
 

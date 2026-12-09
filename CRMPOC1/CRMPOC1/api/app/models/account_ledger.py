@@ -50,6 +50,9 @@ class AccountLedgerEntry(Base):
     audit_bypassed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # Opening balances only: set once someone has chosen the real date. Older ones carry just the day they were typed in.
     date_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set when Accounts, Audit, a Sub Admin or the Admin looked at a possible double entry and said it is correct.
+    duplicate_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    duplicate_checked_by_user_id: Mapped[Optional[int]] = mapped_column(nullable=True)
 
 
 class LedgerEntryDeletion(Base):
