@@ -235,13 +235,15 @@ export default function LedgerDetail() {
   }
 
   const [dupWarning, setDupWarning] = useState("");
+  const todayLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [entryDate, setEntryDate] = useState("");
   async function addEntry(confirmDuplicate = false) {
     if (!entryAmount || Number(entryAmount) <= 0) { setErr("Enter an amount"); return; }
     if (!entryDesc.trim()) { setErr("Describe this entry"); return; }
     setBusy(true); setErr(""); setDupWarning("");
     try {
-      await accountLedgerApi.addEntry(partyType, partyId, { entry_type: entryType, amount: Number(entryAmount), description: entryDesc.trim(), confirm_duplicate: confirmDuplicate });
-      setEntryAmount(""); setEntryDesc("");
+      await accountLedgerApi.addEntry(partyType, partyId, { entry_type: entryType, amount: Number(entryAmount), description: entryDesc.trim(), entry_date: entryDate || todayLocal, confirm_duplicate: confirmDuplicate });
+      setEntryAmount(""); setEntryDesc(""); setEntryDate("");
       load();
     } catch (e) {
       const detail = e.response?.data?.detail;
@@ -435,7 +437,8 @@ export default function LedgerDetail() {
 
             <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Add an entry</p>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                <input type="date" aria-label="Entry date" title="Entry date" max={todayLocal} value={entryDate || todayLocal} onChange={(e) => setEntryDate(e.target.value)} className={inputClass()} />
                 <select value={entryType} onChange={(e) => setEntryType(e.target.value)} className={inputClass()}>
                   <option value="debit">Diya (Dr) — balance kam hoga</option>
                   <option value="credit">Dena hai (Cr) — balance badhega</option>
