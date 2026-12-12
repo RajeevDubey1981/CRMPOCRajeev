@@ -2,7 +2,7 @@ from pathlib import Path
 import platform
 from urllib.parse import quote_plus
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     bid_team_email: str = ""  # comma separated; empty means every user ticked as bid manager
 
     web_orders_ingest_key: str = ""  # shared secret the website uses to send its orders to /api/web-orders/ingest; empty = ingest is off
+    partner_serial_access_key: SecretStr = SecretStr("")
 
     whatsapp_enabled: bool = False
     wa_army_receipt_template: str = ""  # Meta-approved template: application received ({{1}} name, {{2}} reference). Empty = not sent, the team follows up by call

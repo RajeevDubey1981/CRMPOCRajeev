@@ -51,6 +51,7 @@ from app.models.feature_mark import UserFeatureDismissal
 from app.models.vendor_expense_request import VendorExpenseRequest, VendorExpenseStep
 from app.models.bank_statement import BankStatementImport, BankStatementLine
 from app.models.pending_ledger_payment import PendingLedgerPayment
+from app.models.partner_integration import OemDealerMapping, PartnerIntegration, PartnerIntegrationDealer, PartnerToken
 
 __all__ = [
     "UserQuery", "UserQueryMessage", "UserQueryRead",
@@ -75,4 +76,5 @@ __all__ = [
     "PartnerAgreement",
     "EmailBounce",
     "EmailSendLog",
+    "OemDealerMapping", "PartnerIntegration", "PartnerIntegrationDealer", "PartnerToken",
 ]

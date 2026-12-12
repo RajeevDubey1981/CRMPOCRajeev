@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, computed_field
 
 
 class LoginRequest(BaseModel):
@@ -10,6 +10,11 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: "UserOut"
+
+    @computed_field
+    @property
+    def token(self) -> str:
+        return self.access_token
 
 
 class ChangePasswordRequest(BaseModel):

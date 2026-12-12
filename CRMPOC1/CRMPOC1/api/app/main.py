@@ -15,6 +15,7 @@ from app.sales.router import router as sales_router
 from app.sales.router_ext import router as sales_ext_router
 from app.sales.veteran import admin as veteran_admin_router, public as veteran_public_router
 from app.routers import site_api, installation_returns
+from app.routers import partner_integrations, partner_serials
 
 from app.services.installation_return_guard import guard_installation_returns
 
@@ -39,7 +40,18 @@ app.add_middleware(
 
 @app.middleware("http")
 async def sanitize_json_request(request: Request, call_next):
-    if request.method in {"POST", "PUT", "PATCH"} and "application/json" in request.headers.get("content-type", ""):
+    path = request.url.path
+    is_oem_dealer_mapping = (
+        request.method == "PUT"
+        and path.startswith(f"{partner_integrations.router.prefix}/dealers/")
+        and path.endswith("/oem-code")
+    )
+    if (
+        path not in partner_serials.PARTNER_SERIAL_POST_PATHS
+        and not is_oem_dealer_mapping
+        and request.method in {"POST", "PUT", "PATCH"}
+        and "application/json" in request.headers.get("content-type", "")
+    ):
         body = await request.body()
         try:
             sanitized = json.dumps(sanitize_json(json.loads(body))).encode("utf-8")
@@ -62,6 +74,8 @@ app.include_router(installation_returns.router)
 app.include_router(installation_callcenter.router, prefix="/api/installations")
 app.include_router(calls.router)
 app.include_router(serials.router)
+app.include_router(partner_serials.router)
+app.include_router(partner_integrations.router)
 app.include_router(historical_installations.router)
 app.include_router(lead_interest_public.router)
 app.include_router(projects.router)

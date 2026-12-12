@@ -1,8 +1,6 @@
 """Builds a list/get/create/update/delete router for a simple master-data table shaped like
 Courier -- a name plus optional contact_name/contact_mobile/email/address -- so Manufacturer and
 Insurance masters don't each need their own copy of this CRUD scaffolding."""
-from __future__ import annotations
-
 import csv
 import io
 from datetime import datetime, timezone
@@ -113,6 +111,7 @@ def make_master_router(
         _require_admin(user)
         return _to_out(_load(db, user, row_id))
 
+    # FastAPI needs the concrete factory-local body annotations when registering these routes.
     @router.post("", response_model=out_schema, status_code=status.HTTP_201_CREATED)
     def create_row(body: create_schema, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
         _require_admin(user)
